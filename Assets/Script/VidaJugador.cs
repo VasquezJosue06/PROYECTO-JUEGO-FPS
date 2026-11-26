@@ -12,13 +12,21 @@ public class VidaJugador : MonoBehaviour
         if (GestorInterfaz.Instancia != null) GestorInterfaz.Instancia.ActualizarVida(vida, VidaMaxima);
     }
 
+    public void Curar(int cantidad)
+    {
+        if (cantidad <= 0 || vida <= 0) return;
+        vida = Mathf.Min(VidaMaxima, vida + cantidad);
+        if (GestorInterfaz.Instancia != null) GestorInterfaz.Instancia.ActualizarVida(vida, VidaMaxima);
+    }
+
     [SerializeField] private AudioClip sonidoImpacto;
 
     private void OnCollisionEnter(Collision collision)
     {
         if(collision.gameObject.tag == "Damage")
         {
-            RestarVida(10);
+            Proyectil proyectil = collision.gameObject.GetComponent<Proyectil>();
+            RestarVida(proyectil != null ? proyectil.Danio : 10);
         }
     }
 

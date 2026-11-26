@@ -105,13 +105,17 @@ public static class ConfiguracionMapaTF2
             if (solid.Length != mesh.subMeshCount)
             {
                 var clone = UnityEngine.Object.Instantiate(mesh);
+                string nombreColision = "Solid_" + cantidad;
+                clone.name = nombreColision;
                 clone.subMeshCount = 1;
                 clone.SetTriangles(solid.SelectMany(i => mesh.GetTriangles(i)).ToArray(), 0);
-                string ruta = Output + "/Collision/Solid_" + cantidad + ".asset";
+                string ruta = Output + "/Collision/" + nombreColision + ".asset";
                 var existing = AssetDatabase.LoadAssetAtPath<Mesh>(ruta);
                 if (existing != null)
                 {
                     EditorUtility.CopySerialized(clone, existing);
+                    existing.name = nombreColision;
+                    EditorUtility.SetDirty(existing);
                     UnityEngine.Object.DestroyImmediate(clone);
                     mesh = existing;
                 }

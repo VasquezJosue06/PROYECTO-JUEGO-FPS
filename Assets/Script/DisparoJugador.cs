@@ -215,6 +215,22 @@ public class DisparoJugador : MonoBehaviour
             (claseActual == null || claseActual.PermiteArma(prefabricado));
     }
 
+    public void AgregarMunicionAmbasArmas(float fraccionMaxima)
+    {
+        if (!PuedeUsarArmas) return;
+        for (int i = 0; i < armas.Length; i++)
+        {
+            Arma prefabricado = i == 0 ? armaInicial : armaSecundaria;
+            if (armas[i] == null && prefabricado != null && soporteArma != null)
+            {
+                armas[i] = Instantiate(prefabricado, soporteArma);
+                armas[i].gameObject.SetActive(false);
+            }
+            if (armas[i] != null)
+                armas[i].AgregarMunicion(Mathf.CeilToInt(armas[i].capacidadMaxima * Mathf.Clamp01(fraccionMaxima)));
+        }
+    }
+
     public bool EquiparArmaRecogida(Arma armaNueva, Arma prefabricadoOrigen)
     {
         if (armaNueva == null || !PuedeRecogerArma(prefabricadoOrigen)) return false;

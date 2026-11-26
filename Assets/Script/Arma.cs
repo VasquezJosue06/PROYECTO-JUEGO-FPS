@@ -99,6 +99,24 @@ public partial class Arma : MonoBehaviour
     private int municionActual;
     private bool estaRecargando = false;
     private float siguienteDisparoEn = 0f;
+    private int municionPendienteInicio;
+
+    public void AgregarMunicion(int cantidad)
+    {
+        if (cantidad <= 0) return;
+        if (!inicializado)
+        {
+            municionPendienteInicio += cantidad;
+            return;
+        }
+        int faltanteCargador = Mathf.Max(0, capacidadMaxima - municionActual);
+        int alCargador = Mathf.Min(faltanteCargador, cantidad);
+        municionActual += alCargador;
+        cantidad -= alCargador;
+        if (cantidad > 0 && capacidadReserva >= 0)
+            municionReserva = Mathf.Min(capacidadReserva, municionReserva + cantidad);
+        ActualizarInterfazMunicion();
+    }
 
     private Quaternion rotacionInicial;
     private Vector3 posicionInicial;
@@ -131,6 +149,12 @@ public partial class Arma : MonoBehaviour
         if (minigunAnimada) BuscarTamborMinigun();
         if (impactoInstantaneo && trazadorasVisibles) trazadoras = new GrupoTrazadorasInstantaneas(prefabricadoTrazadora);
         inicializado = true;
+        if (municionPendienteInicio > 0)
+        {
+            int pendiente = municionPendienteInicio;
+            municionPendienteInicio = 0;
+            AgregarMunicion(pendiente);
+        }
         rotacionInicial = transform.localRotation;
         posicionInicial = transform.localPosition;
         ActualizarInterfazMunicion();
@@ -180,9 +204,11 @@ public partial class Arma : MonoBehaviour
 
     private void ActualizarInterfazMunicion()
     {
-        if (GestorInterfaz.Instancia != null && GestorInterfaz.Instancia.textoMunicion != null)
-            GestorInterfaz.Instancia.textoMunicion.text = capacidadReserva >= 0
-                ? municionActual + " / " + municionReserva : municionActual.ToString();
+        if (GestorInterfaz.Instancia == null || GestorInterfaz.Instancia.textoMunicion == null) return;
+        DisparoJugador controlador = GetComponentInParent<DisparoJugador>();
+        if (controlador != null && controlador.armaActual != this) return;
+        GestorInterfaz.Instancia.textoMunicion.text = capacidadReserva >= 0
+            ? municionActual + " / " + municionReserva : municionActual.ToString();
     }
 
     private void OnDisable()

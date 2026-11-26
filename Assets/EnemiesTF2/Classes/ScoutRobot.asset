@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3c43769db0df4e068e54b6d493fa62b9, type: 3}
+  m_Name: ScoutRobot
+  m_EditorClassIdentifier: Assembly-CSharp::ClasesEnemigo
+  nombreVisible: Robot Scout
+  vidaMaxima: 100
+  velocidadMovimiento: 7.5
+  danioPorDisparo: 8
+  frecuenciaDisparo: 0.25
+  dispersion: 0.7
+  distanciaAtaque: 5
+  distanciaMaximaVision: 20
+  vidaMinimaPersecucion: 30
+  modelo: {fileID: 919132149155446097, guid: 108fd600ca0f554a9c19bc425a445c60, type: 3}
+  avatar: {fileID: 9000000, guid: 108fd600ca0f554a9c19bc425a445c60, type: 3}
+  controladorAnimacion: {fileID: 9100000, guid: d063944d7f38ac7cbafad094d3fac4e3, type: 2}
+  materiales:
+  - {fileID: 2100000, guid: 73c85daaecac5a249a1fae275b9d121a, type: 2}
+  - {fileID: 2100000, guid: 889b6a8416a55f0ca32a093fc748a434, type: 2}
+  escalaModelo: {x: 1, y: 1, z: 1}
+  rotacionModelo: {x: 90, y: 0, z: 0}

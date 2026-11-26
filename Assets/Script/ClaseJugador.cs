@@ -23,6 +23,11 @@ public class ClaseJugador : MonoBehaviour
     private void Start()
     {
         if (claseSeleccionada != null) SeleccionarClase(claseSeleccionada);
+        string claseGuardada = PlayerPrefs.GetString(MenuPrincipal.ClaveClaseJugador, "");
+        if (string.IsNullOrEmpty(claseGuardada)) return;
+        ClasesExploracionTF2 exploracion = GetComponent<ClasesExploracionTF2>();
+        ClasesJugador clase = exploracion == null ? null : claseGuardada == "Heavy" ? exploracion.claseHeavy : exploracion.claseScout;
+        if (clase != null) SeleccionarClase(clase);
     }
 
     private void Update()

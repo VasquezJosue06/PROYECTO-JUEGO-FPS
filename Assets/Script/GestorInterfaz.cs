@@ -2,7 +2,6 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
-
 public class GestorInterfaz : MonoBehaviour
 {
     public static GestorInterfaz Instancia;
@@ -38,17 +37,20 @@ public class GestorInterfaz : MonoBehaviour
         Time.timeScale = 1.0f;
 
         Instancia = this;
-        bool escenaMision = SceneManager.GetActiveScene().name == "2Fort Playable";
+        string nombreEscena = SceneManager.GetActiveScene().name;
+        bool escena2Fort = nombreEscena == "2Fort Playable";
+        bool escenaMision = escena2Fort || nombreEscena == "Dustbowl Playable";
         if (escenaMision)
         {
             CrearBotonMenuPrincipal(interfazMuerte);
             CrearInterfazVictoria();
             CrearBotonMenuPrincipal(interfazVictoria);
+            CrearBotonCambiarPersonaje(interfazMuerte);
             CrearListaObjetivos();
             PuntoExtraccion extraccion = FindAnyObjectByType<PuntoExtraccion>();
             if (extraccion != null) ConfigurarObjetivos(extraccion.EnemigosRequeridos, extraccion.DosieresRequeridos);
             string briefing = MenuPrincipal.ConsumirMensajeMision();
-            if (!string.IsNullOrEmpty(briefing))
+            if (!string.IsNullOrEmpty(briefing) && textoObjetivos != null)
             {
                 briefingActivo = true;
                 mostrarBriefing = StartCoroutine(MostrarBriefing(briefing));
@@ -179,7 +181,8 @@ public class GestorInterfaz : MonoBehaviour
     public void IniciarMisionPrueba()
     {
         Time.timeScale = 1.0f;
-        SceneManager.LoadScene("2Fort Playable");
+        string escena = PlayerPrefs.GetString(MenuPrincipal.ClaveEscenaMision, "2Fort Playable");
+        SceneManager.LoadScene(escena);
     }
 
     public void SalirDelJuego()
@@ -251,8 +254,66 @@ public class GestorInterfaz : MonoBehaviour
         TMP_Text textoBotonMenu = botonMenu.GetComponentInChildren<TMP_Text>(true);
         if (textoBotonMenu != null) textoBotonMenu.text = "MENU PRINCIPAL";
         Button botonMenuComponente = botonMenu.GetComponent<Button>();
-        botonMenuComponente.onClick.RemoveAllListeners();
+        botonMenuComponente.onClick = new Button.ButtonClickedEvent();
         botonMenuComponente.onClick.AddListener(VolverAlMenuPrincipal);
+    }
+
+    private void CrearBotonCambiarPersonaje(GameObject panel)
+    {
+        if (panel == null) return;
+        Button referencia = panel.GetComponentInChildren<Button>(true);
+        if (referencia == null) return;
+        Transform existente = panel.transform.Find("ChangeCharacterBTN");
+        GameObject boton = existente != null ? existente.gameObject : Instantiate(referencia.gameObject, referencia.transform.parent);
+        boton.name = "ChangeCharacterBTN";
+        RectTransform rect = boton.GetComponent<RectTransform>();
+        if (rect != null) rect.anchoredPosition = new Vector2(rect.anchoredPosition.x, -126f);
+        TMP_Text texto = boton.GetComponentInChildren<TMP_Text>(true);
+        if (texto != null) texto.text = "CAMBIAR PERSONAJE";
+        Button componente = boton.GetComponent<Button>();
+        componente.onClick = new Button.ButtonClickedEvent();
+        componente.onClick.AddListener(MostrarSelectorPersonaje);
+    }
+
+    private void MostrarSelectorPersonaje()
+    {
+        if (GameObject.Find("DeathCharacterSelector") != null) return;
+        GameObject panel = new GameObject("DeathCharacterSelector", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster), typeof(Image));
+        RectTransform panelRect = (RectTransform)panel.transform;
+        panelRect.anchorMin = Vector2.zero; panelRect.anchorMax = Vector2.one; panelRect.offsetMin = Vector2.zero; panelRect.offsetMax = Vector2.zero;
+        Canvas canvas = panel.GetComponent<Canvas>(); canvas.renderMode = RenderMode.ScreenSpaceOverlay; canvas.sortingOrder = 500;
+        CanvasScaler scaler = panel.GetComponent<CanvasScaler>(); scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize; scaler.referenceResolution = new Vector2(1024, 768);
+        panel.GetComponent<Image>().color = new Color(0f, 0f, 0f, 0.9f);
+        CrearTextoSelector(panel.transform, "ELIGE TU NUEVO PERSONAJE", 36, new Vector2(0.15f, 0.65f), new Vector2(0.85f, 0.78f));
+        CrearBotonSelector(panel.transform, "SCOUT", "Scout", 0.53f);
+        CrearBotonSelector(panel.transform, "HEAVY", "Heavy", 0.41f);
+    }
+
+    private void CrearBotonSelector(Transform padre, string texto, string clase, float y)
+    {
+        GameObject boton = new GameObject("Select_" + clase, typeof(RectTransform), typeof(Image), typeof(Button));
+        boton.transform.SetParent(padre, false);
+        RectTransform rect = (RectTransform)boton.transform;
+        rect.anchorMin = new Vector2(0.32f, y); rect.anchorMax = new Vector2(0.68f, y + 0.09f); rect.offsetMin = Vector2.zero; rect.offsetMax = Vector2.zero;
+        Image imagen = boton.GetComponent<Image>(); imagen.color = new Color(0.22f, 0.29f, 0.36f, 1f);
+        Button componente = boton.GetComponent<Button>(); componente.targetGraphic = imagen;
+        componente.onClick.AddListener(() => CambiarPersonajeYReiniciar(clase));
+        CrearTextoSelector(boton.transform, texto, 26, Vector2.zero, Vector2.one);
+    }
+
+    private void CrearTextoSelector(Transform padre, string contenido, float tamano, Vector2 min, Vector2 max)
+    {
+        GameObject etiqueta = new GameObject("Label", typeof(RectTransform), typeof(TextMeshProUGUI));
+        etiqueta.transform.SetParent(padre, false);
+        RectTransform rect = (RectTransform)etiqueta.transform; rect.anchorMin = min; rect.anchorMax = max; rect.offsetMin = Vector2.zero; rect.offsetMax = Vector2.zero;
+        TextMeshProUGUI texto = etiqueta.GetComponent<TextMeshProUGUI>(); texto.font = TMP_Settings.defaultFontAsset; texto.text = contenido; texto.fontSize = tamano; texto.color = Color.white; texto.alignment = TextAlignmentOptions.Center; texto.raycastTarget = false;
+    }
+
+    private void CambiarPersonajeYReiniciar(string clase)
+    {
+        PlayerPrefs.SetString(MenuPrincipal.ClaveClaseJugador, clase);
+        PlayerPrefs.Save();
+        Reiniciar();
     }
 
     public void ActualizarVida(int vida, int vidaMaxima = 100)

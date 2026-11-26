@@ -14,6 +14,8 @@ public class Enemigo : MonoBehaviour
     public float frecuenciaDisparo;
     private float ultimoDisparoEn = 0f;
     [SerializeField] private Material materialImpacto;
+    [Header("Botin")]
+    [Range(0f, 1f)] [SerializeField] private float probabilidadSoltarCaja = 0.25f;
 
     public AudioClip sonidoDisparo;
     private Renderer renderizador;
@@ -35,6 +37,10 @@ public class Enemigo : MonoBehaviour
     private Vector3 ultimaPosicionConocidaJugador;
 
     private NavMeshAgent agenteNavegacion;
+    private bool estadisticasOriginalesGuardadas;
+    private int vidaOriginal;
+    private float velocidadOriginal, dispersionOriginal, frecuenciaOriginal, distanciaAtaqueOriginal, distanciaVisionOriginal, vidaPersecucionOriginal;
+    private float danioDisparo = 10f;
 
     public enum EstadoEnemigo { EsperarInactivo, Patrullar, Perseguir, Atacar }
     [SerializeField] private EstadoEnemigo estado = EstadoEnemigo.EsperarInactivo;
@@ -43,8 +49,9 @@ public class Enemigo : MonoBehaviour
 
     void Start()
     {
+        CapturarEstadisticasOriginales();
         cuerpoRigido = GetComponent<Rigidbody>();
-        renderizador = GetComponentInChildren<Renderer>();
+        renderizador = GetComponentsInChildren<Renderer>().FirstOrDefault(r => r.enabled);
         if (renderizador != null) materialOriginal = renderizador.material;
 
         agenteNavegacion = GetComponent<NavMeshAgent>();
@@ -63,6 +70,47 @@ public class Enemigo : MonoBehaviour
         if (agenteNavegacion == null) Debug.LogWarning($"Enemy '{name}' has no NavMeshAgent; AI movement is disabled.", this);
         if (transformacionJugador == null) Debug.LogWarning($"Enemy '{name}' could not find an object tagged Player.", this);
         // Patrol routes are optional; without one this enemy guards its spawn position.
+    }
+
+    private void CapturarEstadisticasOriginales()
+    {
+        if (estadisticasOriginalesGuardadas) return;
+        vidaOriginal = vida;
+        dispersionOriginal = dispersion;
+        frecuenciaOriginal = frecuenciaDisparo;
+        distanciaAtaqueOriginal = distanciaAtaque;
+        distanciaVisionOriginal = distanciaMaximaVision;
+        vidaPersecucionOriginal = vidaMinimaPersecucion;
+        agenteNavegacion = GetComponent<NavMeshAgent>();
+        velocidadOriginal = agenteNavegacion != null ? agenteNavegacion.speed : 2.5f;
+        estadisticasOriginalesGuardadas = true;
+    }
+
+    public void AplicarEstadisticas(ClasesEnemigo clase)
+    {
+        if (clase == null) return;
+        CapturarEstadisticasOriginales();
+        vida = clase.vidaMaxima;
+        danioDisparo = clase.danioPorDisparo;
+        dispersion = clase.dispersion;
+        frecuenciaDisparo = clase.frecuenciaDisparo;
+        distanciaAtaque = clase.distanciaAtaque;
+        distanciaMaximaVision = clase.distanciaMaximaVision;
+        vidaMinimaPersecucion = clase.vidaMinimaPersecucion;
+        if (agenteNavegacion != null) agenteNavegacion.speed = clase.velocidadMovimiento;
+    }
+
+    public void RestaurarEstadisticasOriginales()
+    {
+        CapturarEstadisticasOriginales();
+        vida = vidaOriginal;
+        danioDisparo = 10f;
+        dispersion = dispersionOriginal;
+        frecuenciaDisparo = frecuenciaOriginal;
+        distanciaAtaque = distanciaAtaqueOriginal;
+        distanciaMaximaVision = distanciaVisionOriginal;
+        vidaMinimaPersecucion = vidaPersecucionOriginal;
+        if (agenteNavegacion != null) agenteNavegacion.speed = velocidadOriginal;
     }
 
     private void OnCollisionEnter(Collision collision)
@@ -84,6 +132,7 @@ public class Enemigo : MonoBehaviour
     void Morir()
     {
         if (GestorInterfaz.Instancia != null) GestorInterfaz.Instancia.RegistrarEnemigoEliminado();
+        if (Random.value < probabilidadSoltarCaja) CajaBotinEnemigo.Crear(transform.position + Vector3.up * 0.35f);
         Destroy(gameObject);
     }
 
@@ -246,7 +295,9 @@ public class Enemigo : MonoBehaviour
 
             GestorAudio.Instancia.ReproducirEfectoSonoro(sonidoDisparo, 0.5f);
 
-            Instantiate(prefabricadoProyectil, puntoGeneracionProyectil.position, rotacionProyectil);
+            GameObject proyectilObjeto = Instantiate(prefabricadoProyectil, puntoGeneracionProyectil.position, rotacionProyectil);
+            Proyectil proyectil = proyectilObjeto.GetComponent<Proyectil>();
+            if (proyectil != null) proyectil.ConfigurarDanio(danioDisparo);
             Instantiate(fogonazoArma, puntoGeneracionProyectil.position, puntoGeneracionProyectil.rotation);
             ultimoDisparoEn = Time.time;
         }
