@@ -95,26 +95,28 @@ public partial class Arma : MonoBehaviour
     private Coroutine recargaCartuchos;
     private Camera camaraApuntado;
     public int MunicionActual => municionActual;
+    public bool SinMunicion => inicializado && municionActual == 0 && (minigunAnimada || municionReserva == 0);
+    internal int CapacidadMunicionUtilizable => minigunAnimada
+        ? capacidadMaxima
+        : capacidadReserva < 0 ? -1 : capacidadMaxima + capacidadReserva;
+    internal int MunicionUtilizable => !inicializado
+        ? CapacidadMunicionUtilizable
+        : minigunAnimada ? municionActual : municionReserva < 0 ? -1 : municionActual + municionReserva;
     public bool EstaRecargando => estaRecargando;
     private int municionActual;
     private bool estaRecargando = false;
     private float siguienteDisparoEn = 0f;
-    private int municionPendienteInicio;
-
-    public void AgregarMunicion(int cantidad)
+    internal void ReabastecerDesdeCaja(int porcentajeReserva)
     {
-        if (cantidad <= 0) return;
-        if (!inicializado)
+        // Las armas que todavía no se han equipado empiezan llenas en Start.
+        if (!inicializado) return;
+
+        municionActual = capacidadMaxima;
+        if (!minigunAnimada && capacidadReserva >= 0)
         {
-            municionPendienteInicio += cantidad;
-            return;
+            int cantidad = (int)System.Math.Ceiling(CapacidadMunicionUtilizable * (double)porcentajeReserva / 100d);
+            municionReserva += Mathf.Min(cantidad, capacidadReserva - municionReserva);
         }
-        int faltanteCargador = Mathf.Max(0, capacidadMaxima - municionActual);
-        int alCargador = Mathf.Min(faltanteCargador, cantidad);
-        municionActual += alCargador;
-        cantidad -= alCargador;
-        if (cantidad > 0 && capacidadReserva >= 0)
-            municionReserva = Mathf.Min(capacidadReserva, municionReserva + cantidad);
         ActualizarInterfazMunicion();
     }
 
@@ -149,12 +151,6 @@ public partial class Arma : MonoBehaviour
         if (minigunAnimada) BuscarTamborMinigun();
         if (impactoInstantaneo && trazadorasVisibles) trazadoras = new GrupoTrazadorasInstantaneas(prefabricadoTrazadora);
         inicializado = true;
-        if (municionPendienteInicio > 0)
-        {
-            int pendiente = municionPendienteInicio;
-            municionPendienteInicio = 0;
-            AgregarMunicion(pendiente);
-        }
         rotacionInicial = transform.localRotation;
         posicionInicial = transform.localPosition;
         ActualizarInterfazMunicion();

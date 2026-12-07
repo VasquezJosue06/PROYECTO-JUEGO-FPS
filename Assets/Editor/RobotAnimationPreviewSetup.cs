@@ -9,7 +9,6 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-[InitializeOnLoad]
 internal static class RobotAnimationPreviewSetup
 {
     private const string ScenePath = "Assets/Scenes/Vista Robots Heavy y Scout.unity";
@@ -48,11 +47,6 @@ internal static class RobotAnimationPreviewSetup
             ControllerPath = "Assets/EnemiesTF2/MvM/Scout/Animations/Exportadas/Robot_Scout_Preview.controller"
         }
     };
-
-    static RobotAnimationPreviewSetup()
-    {
-        EditorApplication.delayCall += BuildIfReady;
-    }
 
     [MenuItem("Tools/Robots/Separar clips y preparar vista previa")]
     [MenuItem("Tools/Preparar vista previa de robots")]

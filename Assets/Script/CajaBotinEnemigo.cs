@@ -2,10 +2,31 @@ using UnityEngine;
 
 public sealed class CajaBotinEnemigo : MonoBehaviour
 {
+    private static Material materialSalud;
+    private static Material materialMunicion;
+
+    internal struct AyudaCondicional
+    {
+        private bool activa;
+        private int cajasRecogidas;
+
+        public float Evaluar(bool necesitaAyuda)
+        {
+            activa = necesitaAyuda;
+            if (!activa) cajasRecogidas = 0;
+            return activa ? Mathf.Max(0.25f, 0.6f - cajasRecogidas * 0.15f) : 0f;
+        }
+
+        public void RegistrarCaja()
+        {
+            if (activa && cajasRecogidas < 3) cajasRecogidas++;
+        }
+    }
+
     private bool esSalud;
     private bool recogida;
 
-    public static void Crear(Vector3 posicion)
+    public static void Crear(Vector3 posicion, bool salud)
     {
         GameObject caja = GameObject.CreatePrimitive(PrimitiveType.Cube);
         caja.name = "Caja de botin";
@@ -19,18 +40,25 @@ public sealed class CajaBotinEnemigo : MonoBehaviour
         cuerpo.mass = 0.25f;
         cuerpo.linearDamping = 1f;
         cuerpo.constraints = RigidbodyConstraints.FreezeRotation;
-        bool salud = Random.value < 0.5f;
         Renderer render = caja.GetComponent<Renderer>();
+        render.sharedMaterial = ObtenerMaterial(salud, render.sharedMaterial);
+        caja.AddComponent<CajaBotinEnemigo>().esSalud = salud;
+    }
+
+    private static Material ObtenerMaterial(bool salud, Material materialBase)
+    {
+        Material existente = salud ? materialSalud : materialMunicion;
+        if (existente != null) return existente;
+
         Shader shader = Shader.Find("Universal Render Pipeline/Lit");
         if (shader == null) shader = Shader.Find("Standard");
-        if (shader != null)
-        {
-            Material material = new Material(shader);
-            material.color = salud ? new Color(0.9f, 0.12f, 0.12f) : new Color(0.12f, 0.8f, 0.22f);
-            render.material = material;
-        }
-        else render.material.color = salud ? new Color(0.9f, 0.12f, 0.12f) : new Color(0.12f, 0.8f, 0.22f);
-        caja.AddComponent<CajaBotinEnemigo>().esSalud = salud;
+        if (shader == null && materialBase == null) return null;
+
+        Material material = shader != null ? new Material(shader) : new Material(materialBase);
+        material.color = salud ? new Color(0.9f, 0.12f, 0.12f) : new Color(0.12f, 0.8f, 0.22f);
+        if (salud) materialSalud = material;
+        else materialMunicion = material;
+        return material;
     }
 
     private void OnCollisionEnter(Collision collision)
@@ -41,15 +69,17 @@ public sealed class CajaBotinEnemigo : MonoBehaviour
 
         if (esSalud)
         {
-            int curacion = Mathf.CeilToInt(vida.VidaMaxima * 0.3f);
+            int curacion = (int)System.Math.Ceiling(vida.VidaMaxima * 35d / 100d);
             if (vida.vida >= vida.VidaMaxima) return;
+            vida.RegistrarCajaSalud();
             vida.Curar(curacion);
         }
         else
         {
             DisparoJugador disparo = collision.gameObject.GetComponentInParent<DisparoJugador>();
             if (disparo == null) return;
-            disparo.AgregarMunicionAmbasArmas(0.35f);
+            disparo.RegistrarCajaMunicion();
+            disparo.ReabastecerAmbasArmas(40);
         }
 
         recogida = true;

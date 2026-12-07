@@ -1,9 +1,9 @@
 using UnityEngine;
-using System.Collections;
 
 public class GestorAudio : MonoBehaviour
 {
     public static GestorAudio Instancia;
+    private AudioSource fuenteEfectos;
 
     void Awake()
     {
@@ -12,18 +12,12 @@ public class GestorAudio : MonoBehaviour
 
     public void ReproducirEfectoSonoro(AudioClip clipAudio, float volumen = 1f)
     {
-        StartCoroutine(ReproducirEfectoSonoroCoroutine(clipAudio, volumen));
-    }
-
-    IEnumerator ReproducirEfectoSonoroCoroutine(AudioClip clipAudio, float volumen = 1f)
-    {
-        AudioSource fuenteAudio = gameObject.AddComponent<AudioSource>();
-        fuenteAudio.clip = clipAudio;
-        fuenteAudio.volume = volumen;
-        fuenteAudio.Play();
-
-        yield return new WaitForSeconds(clipAudio.length * 2f);
-
-        Destroy(fuenteAudio);
+        if (clipAudio == null) return;
+        if (fuenteEfectos == null)
+        {
+            fuenteEfectos = gameObject.AddComponent<AudioSource>();
+            fuenteEfectos.playOnAwake = false;
+        }
+        fuenteEfectos.PlayOneShot(clipAudio, Mathf.Clamp01(volumen));
     }
 }

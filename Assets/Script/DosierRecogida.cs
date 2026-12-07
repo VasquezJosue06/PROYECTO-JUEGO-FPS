@@ -1,4 +1,7 @@
+using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.AI;
+using UnityEngine.Rendering;
 
 /// <summary>Collectible briefcase that is picked up automatically when the player approaches.</summary>
 [DisallowMultipleComponent]
@@ -13,6 +16,14 @@ public class DosierRecogida : MonoBehaviour
     [Min(0.1f)] [SerializeField] private float radioRecogida = 1.5f;
     [SerializeField] private Vector3 posicionLocalTransportada = new Vector3(0f, 0.85f, 0.65f);
 
+    [Header("Señal de rastreo")]
+    [SerializeField, Min(0.1f)] private float segundosEntreSenales = 3f;
+    private readonly List<Vector3> puntosRastro = new List<Vector3>();
+    private readonly HashSet<Enemigo> robotsConVision = new HashSet<Enemigo>();
+    private GameObject marcadoresRastro;
+    private Material materialRastro;
+    private float proximaSenal;
+
     private bool recogido;
     private bool entregado;
     private Transform jugador;
@@ -22,6 +33,10 @@ public class DosierRecogida : MonoBehaviour
     private bool[] estadosOriginalesRenderizadores;
 
     public static DosierRecogida DosierTransportado { get; private set; }
+    public static event System.Action<DosierRecogida> CualquierDosierRecogido;
+    public event System.Action Recogido;
+    public IReadOnlyList<Vector3> PuntosRastro => puntosRastro;
+    public int VersionRastro { get; private set; }
     public bool EstaTransportado => recogido && !entregado;
     private void Start()
     {
@@ -57,7 +72,12 @@ public class DosierRecogida : MonoBehaviour
 
     private void Update()
     {
-        if (recogido) return;
+        if (Time.timeScale <= 0f) return;
+        if (recogido)
+        {
+            if (EstaTransportado && robotsConVision.Count == 0 && Time.time >= proximaSenal) EmitirSenal();
+            return;
+        }
         if (DosierTransportado != null) return;
         if (jugador == null)
         {
@@ -72,6 +92,10 @@ public class DosierRecogida : MonoBehaviour
         if (DosierTransportado != null) return;
         recogido = true;
         DosierTransportado = this;
+        EmitirSenal();
+        Recogido?.Invoke();
+        CualquierDosierRecogido?.Invoke(this);
+        PuntoExtraccion.Instancia?.Puntaje.RecogerDosier();
         if (colisionadorRecogida != null) colisionadorRecogida.enabled = false;
         transform.SetParent(jugador, false);
         transform.localPosition = posicionLocalTransportada;
@@ -82,10 +106,59 @@ public class DosierRecogida : MonoBehaviour
         if (!mostradoPorInterfaz) DosierAvisoRecogida.Mostrar(icono, mensajeRecogida, duracionMensaje);
     }
 
-    public void EntregarEn(Vector3 posicionMundo)
+    public void RegistrarVision(Enemigo robot, bool visible)
+    {
+        if (visible)
+        {
+            if (EstaTransportado && robotsConVision.Add(robot) && robotsConVision.Count == 1)
+                LimpiarRastro();
+        }
+        else if (robotsConVision.Remove(robot) && robotsConVision.Count == 0)
+        {
+            proximaSenal = Time.time;
+        }
+    }
+
+    private void EmitirSenal()
+    {
+        proximaSenal = Time.time + Mathf.Max(0.1f, segundosEntreSenales);
+        if (!NavMesh.SamplePosition(jugador.position, out NavMeshHit punto, 2.5f, NavMesh.AllAreas))
+            return;
+
+        puntosRastro.Add(punto.position);
+        if (marcadoresRastro == null) marcadoresRastro = new GameObject("Rastro del dosier");
+
+        GameObject marcador = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        marcador.name = "Señal del dosier";
+        marcador.GetComponent<Collider>().enabled = false;
+        marcador.transform.SetParent(marcadoresRastro.transform);
+        marcador.transform.position = punto.position + Vector3.up * 0.06f;
+        marcador.transform.localScale = new Vector3(0.28f, 0.08f, 0.28f);
+        var renderer = marcador.GetComponent<Renderer>();
+        Material baseRastro = GraphicsSettings.currentRenderPipeline?.defaultMaterial;
+        if (materialRastro == null && baseRastro != null)
+        {
+            materialRastro = new Material(baseRastro);
+            materialRastro.color = new Color(0.16f, 0.95f, 0.91f);
+        }
+        if (materialRastro != null) renderer.sharedMaterial = materialRastro;
+        renderer.shadowCastingMode = ShadowCastingMode.Off;
+    }
+
+    private void LimpiarRastro()
+    {
+        puntosRastro.Clear();
+        VersionRastro++;
+        if (marcadoresRastro != null) Destroy(marcadoresRastro);
+        if (materialRastro != null) Destroy(materialRastro);
+    }
+
+    public void EntregarEn(Vector3 posicionMundo, bool mostrarModelo)
     {
         if (!EstaTransportado) return;
         entregado = true;
+        robotsConVision.Clear();
+        LimpiarRastro();
         recogido = true;
         transform.SetParent(null, true);
         transform.position = posicionMundo;
@@ -93,7 +166,7 @@ public class DosierRecogida : MonoBehaviour
         if (DosierTransportado == this) DosierTransportado = null;
         // Freeze the model in its delivered pose; the spin is only for uncollected dosiers.
         if (animadorDosier != null) animadorDosier.enabled = false;
-        EstablecerModeloVisible(true);
+        EstablecerModeloVisible(mostrarModelo);
     }
 
     private void EstablecerModeloVisible(bool visible)
@@ -120,6 +193,7 @@ public class DosierRecogida : MonoBehaviour
 
     private void OnDestroy()
     {
+        LimpiarRastro();
         if (DosierTransportado == this) DosierTransportado = null;
     }
 }

@@ -95,6 +95,7 @@ public class MovimientoJugador : MonoBehaviour
         Vector3 velocidadActual = cuerpoRigido.linearVelocity;
         velocidadActual.y = velocidad;
         cuerpoRigido.linearVelocity = velocidadActual;
+        if (velocidad > 0f) PuntoExtraccion.Instancia?.Puntaje.IniciarCronometro();
         estaEnSuelo = false;
         ignorarSueloHasta = Time.time + 0.12f;
     }
@@ -134,6 +135,7 @@ public class MovimientoJugador : MonoBehaviour
         }
         float velocidadArma = disparo != null && disparo.armaActual != null ? disparo.armaActual.MultiplicadorMovimiento : 1f;
         Vector3 deseado = direccion * velocidadMovimiento * velocidadArma;
+        if (deseado.sqrMagnitude > 0f) PuntoExtraccion.Instancia?.Puntaje.IniciarCronometro();
         Vector3 velocidad = cuerpoRigido.linearVelocity;
 
         // On a ramp, world-horizontal velocity pushes the capsule into the slope and

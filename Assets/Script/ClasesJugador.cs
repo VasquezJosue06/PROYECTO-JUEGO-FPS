@@ -15,6 +15,9 @@ public class ClasesJugador : ScriptableObject
     [Tooltip("0 usa la gravedad del proyecto. Valor positivo: aceleracion hacia abajo.")]
     [Min(0)] public float gravedad;
     [Range(0f, 1f)] public float multiplicadorVelocidadAtras = 1f;
+    [Header("Impactos de balas enemigas")]
+    [Range(0f, 1f)] public float probabilidadEsquivarBala;
+    [Range(0f, 1f)] public float probabilidadRecibirBalaCercana;
     [Header("Armas iniciales y permitidas")]
     public Arma armaPrincipal;
     public Arma armaSecundaria;

@@ -13,6 +13,7 @@ public class DisparoJugador : MonoBehaviour
     [SerializeField, HideInInspector] private Arma armaSecundaria;
     private bool iniciado;
     private readonly Arma[] armas = new Arma[2];
+    private CajaBotinEnemigo.AyudaCondicional ayudaMunicion;
     private int espacioActivo;
     private int espacioAnterior = -1;
     private bool mantieneDisparo;
@@ -27,6 +28,22 @@ public class DisparoJugador : MonoBehaviour
     private void Awake()
     {
         vidaJugador = GetComponent<VidaJugador>();
+    }
+
+    internal float ProbabilidadBotinMunicion()
+    {
+        Arma primaria = armas[0];
+        Arma secundaria = armas[1];
+        bool necesitaMunicion = PuedeUsarArmas && primaria != null && primaria.SinMunicion &&
+            secundaria != null && secundaria.CapacidadMunicionUtilizable > 0 &&
+            secundaria.MunicionUtilizable <= secundaria.CapacidadMunicionUtilizable * 0.5f;
+        return ayudaMunicion.Evaluar(necesitaMunicion);
+    }
+
+    internal void RegistrarCajaMunicion()
+    {
+        ProbabilidadBotinMunicion();
+        ayudaMunicion.RegistrarCaja();
     }
 
     void Start()
@@ -87,6 +104,7 @@ public class DisparoJugador : MonoBehaviour
         claseActual = configuracion;
         armaInicial = configuracion.armaPrincipal;
         armaSecundaria = configuracion.armaSecundaria;
+        ayudaMunicion = default;
         SeleccionarArma(armaInicial != null ? 0 : 1);
         if (armaActual == null && GestorInterfaz.Instancia != null && GestorInterfaz.Instancia.textoMunicion != null)
             GestorInterfaz.Instancia.textoMunicion.text = "";
@@ -187,6 +205,7 @@ public class DisparoJugador : MonoBehaviour
 
     void Update()
     {
+        ProbabilidadBotinMunicion();
         // Al morir se ignoran los controles aunque Update siga ejecutandose.
         if (!PuedeUsarArmas)
         {
@@ -194,8 +213,18 @@ public class DisparoJugador : MonoBehaviour
             if (armaActual != null) armaActual.ActualizarEntradaMinigun(false, false);
             return;
         }
-        if (armaActual != null) armaActual.ActualizarEntradaMinigun(mantieneDisparo, accionGiro != null && accionGiro.IsPressed());
-        if (mantieneDisparo && armaActual != null) armaActual.Disparar();
+        if (armaActual == null) return;
+
+        Keyboard teclado = Keyboard.current;
+        bool controlPresionado = teclado != null && (teclado.leftCtrlKey.isPressed || teclado.rightCtrlKey.isPressed);
+#if UNITY_WEBGL && !UNITY_EDITOR
+        bool disparando = Time.timeScale > 0f && !MenuPrincipal.CargandoMision &&
+            (controlPresionado || (MiradaJugador.Instancia != null && MiradaJugador.Instancia.DisparoRatonPresionado));
+#else
+        bool disparando = mantieneDisparo || controlPresionado;
+#endif
+        armaActual.ActualizarEntradaMinigun(disparando, accionGiro != null && accionGiro.IsPressed());
+        if (disparando) armaActual.Disparar();
     }
 
     public void OnDrop()
@@ -207,6 +236,7 @@ public class DisparoJugador : MonoBehaviour
         if (espacioActivo == 0) armaInicial = null;
         else armaSecundaria = null;
         armaActual = null;
+        ProbabilidadBotinMunicion();
     }
 
     public bool PuedeRecogerArma(Arma prefabricado)
@@ -215,20 +245,12 @@ public class DisparoJugador : MonoBehaviour
             (claseActual == null || claseActual.PermiteArma(prefabricado));
     }
 
-    public void AgregarMunicionAmbasArmas(float fraccionMaxima)
+    internal void ReabastecerAmbasArmas(int porcentajeReserva)
     {
         if (!PuedeUsarArmas) return;
-        for (int i = 0; i < armas.Length; i++)
-        {
-            Arma prefabricado = i == 0 ? armaInicial : armaSecundaria;
-            if (armas[i] == null && prefabricado != null && soporteArma != null)
-            {
-                armas[i] = Instantiate(prefabricado, soporteArma);
-                armas[i].gameObject.SetActive(false);
-            }
-            if (armas[i] != null)
-                armas[i].AgregarMunicion(Mathf.CeilToInt(armas[i].capacidadMaxima * Mathf.Clamp01(fraccionMaxima)));
-        }
+        foreach (Arma arma in armas)
+            if (arma != null) arma.ReabastecerDesdeCaja(porcentajeReserva);
+        ProbabilidadBotinMunicion();
     }
 
     public bool EquiparArmaRecogida(Arma armaNueva, Arma prefabricadoOrigen)
@@ -236,6 +258,7 @@ public class DisparoJugador : MonoBehaviour
         if (armaNueva == null || !PuedeRecogerArma(prefabricadoOrigen)) return false;
         armas[espacioActivo] = armaNueva;
         armaActual = armaNueva;
+        ProbabilidadBotinMunicion();
         return true;
     }
 }

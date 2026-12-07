@@ -4,8 +4,10 @@ using UnityEngine;
 [RequireComponent(typeof(BoxCollider))]
 public sealed class PuntoExtraccion : MonoBehaviour
 {
+    private const int MaximoEnemigosIniciales = 2000;
+
     [Header("Punto de extracción")]
-    [Range(0, 50)]
+    [Range(0, MaximoEnemigosIniciales)]
     [Tooltip("Cantidad de enemigos que hay que eliminar para completar este objetivo.")]
     public int enemigosRequeridos = 25;
     [Range(0, 6)]
@@ -15,19 +17,24 @@ public sealed class PuntoExtraccion : MonoBehaviour
     public Transform[] puntosEntrega = new Transform[4];
     [TextArea] [SerializeField] private string mensajeEntrega = "Dosier entregado";
     [Min(0f)] [SerializeField] private float duracionMensaje = 4f;
+    [SerializeField] private bool mostrarDosierEntregado = true;
     [Min(0.1f)] [SerializeField] private float tamanoMarcador = 0.75f;
     private int siguientePuntoEntrega;
+    private int enemigosEliminados;
     private bool victoriaActivada;
     private bool extraccionDesbloqueada;
 
     public static PuntoExtraccion Instancia { get; private set; }
+    public PuntajeMision Puntaje { get; private set; }
     public int EnemigosRequeridos => enemigosRequeridos;
+    public int EnemigosEliminados => enemigosEliminados;
     public int DosieresRequeridos => dosieresRequeridos;
 
     private void Awake()
     {
         dosieresRequeridos = Mathf.Clamp(dosieresRequeridos, 0, 6);
-        enemigosRequeridos = Mathf.Clamp(enemigosRequeridos, 0, 50);
+        enemigosRequeridos = Mathf.Clamp(enemigosRequeridos, 0, MaximoEnemigosIniciales);
+        Puntaje = gameObject.AddComponent<PuntajeMision>();
         Instancia = this;
     }
 
@@ -71,7 +78,7 @@ public sealed class PuntoExtraccion : MonoBehaviour
         Transform punto = puntosEntrega[siguientePuntoEntrega];
         if (punto == null) return;
 
-        dosier.EntregarEn(punto.position);
+        dosier.EntregarEn(punto.position, mostrarDosierEntregado);
         siguientePuntoEntrega++;
         if (GestorInterfaz.Instancia != null) GestorInterfaz.Instancia.RegistrarDosierRecuperado();
         Sprite icono = DosierIcono.Crear();
@@ -82,18 +89,29 @@ public sealed class PuntoExtraccion : MonoBehaviour
         ComprobarLlegadaExtraccion(otro);
     }
 
+    public void RegistrarRefuerzos(int cantidad)
+    {
+        if (victoriaActivada || cantidad <= 0) return;
+        enemigosRequeridos += cantidad;
+        if (GestorInterfaz.Instancia != null)
+            GestorInterfaz.Instancia.ConfigurarObjetivos(enemigosRequeridos, dosieresRequeridos);
+        EvaluarProgresoMision();
+    }
+
     public void RegistrarEnemigoEliminado()
     {
+        if (victoriaActivada) return;
+        enemigosEliminados = Mathf.Min(enemigosEliminados + 1, enemigosRequeridos);
         EvaluarProgresoMision();
+        if (GestorInterfaz.Instancia != null) GestorInterfaz.Instancia.ActualizarListaObjetivos();
     }
 
     private void EvaluarProgresoMision()
     {
-        bool enemigosListos = enemigosRequeridos == 0 ||
-            (GestorInterfaz.Instancia != null && GestorInterfaz.Instancia.EnemigosEliminados >= enemigosRequeridos);
+        bool enemigosListos = enemigosEliminados >= enemigosRequeridos;
         bool dosieresListos = dosieresRequeridos == 0 || siguientePuntoEntrega >= dosieresRequeridos;
         bool objetivosListos = enemigosListos && dosieresListos;
-        extraccionDesbloqueada = extraccionDesbloqueada || objetivosListos;
+        extraccionDesbloqueada = objetivosListos;
     }
 
     private void ComprobarLlegadaExtraccion(Collider otro)
@@ -102,13 +120,14 @@ public sealed class PuntoExtraccion : MonoBehaviour
         if (otro.GetComponentInParent<MovimientoJugador>() == null) return;
 
         victoriaActivada = true;
+        Puntaje.CompletarMision();
         if (GestorInterfaz.Instancia != null) GestorInterfaz.Instancia.MostrarInterfazVictoria();
         else Debug.LogWarning("No se encontró el gestor de interfaz para mostrar la pantalla de victoria.", this);
     }
 
     private void OnDrawGizmosSelected()
     {
-        if (puntosEntrega == null) return;
+        if (!mostrarDosierEntregado || puntosEntrega == null) return;
         Gizmos.color = new Color(0.1f, 0.85f, 1f, 0.9f);
         Vector3 tamano = Vector3.one * tamanoMarcador;
         foreach (Transform punto in puntosEntrega)
