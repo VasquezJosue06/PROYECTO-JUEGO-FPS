@@ -1,9 +1,11 @@
+using System.Collections;
 using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 public class GestorInterfaz : MonoBehaviour
 {
+    internal const float EscalaHud = 0.8f;
     public static GestorInterfaz Instancia;
 
     [SerializeField] private GameObject interfazImpacto;
@@ -25,39 +27,70 @@ public class GestorInterfaz : MonoBehaviour
     private int enemigosEliminados;
     private int dosieresRecuperados;
     private TextMeshProUGUI textoObjetivos;
-    private Coroutine mostrarBriefing;
-    private bool briefingActivo;
+    private InterfazPuntaje interfazPuntaje;
+    private bool resultadoVisible;
+    private RectTransform efectosImpacto;
     private int enemigosRequeridos = 25;
     private int dosieresRequeridos = 2;
 
-    public int EnemigosEliminados => enemigosEliminados;
+    public bool ResultadoVisible => resultadoVisible;
+    public bool TableroObjetivosListo { get; private set; }
+    public int EnemigosEliminados => PuntoExtraccion.Instancia != null
+        ? PuntoExtraccion.Instancia.EnemigosEliminados
+        : enemigosEliminados;
+
+    private Transform ContenedorVida
+    {
+        get
+        {
+            if (barraVida == null) return null;
+            Transform padre = barraVida.transform.parent;
+            return padre != null && padre != transform ? padre : barraVida.transform;
+        }
+    }
 
     private void Awake()
     {
         Time.timeScale = 1.0f;
 
         Instancia = this;
+        ReducirElementoHud(ContenedorVida);
+        ReducirElementoHud(textoMunicion != null ? textoMunicion.transform : null);
+        ReducirElementoHud(transform.Find("CrossHair"));
+        ReducirElementoHud(iconoDosier != null ? iconoDosier.transform : null);
+        ReducirElementoHud(mensajeDosier != null ? mensajeDosier.transform : null);
         string nombreEscena = SceneManager.GetActiveScene().name;
         bool escena2Fort = nombreEscena == "2Fort Playable";
-        bool escenaMision = escena2Fort || nombreEscena == "Dustbowl Playable";
+        bool escenaMision = escena2Fort || nombreEscena == MenuPrincipal.EscenaDustbowl ||
+            nombreEscena == MisionOriginal.Pasarelas || nombreEscena == MisionOriginal.Aserradero;
         if (escenaMision)
         {
-            CrearBotonMenuPrincipal(interfazMuerte);
             CrearInterfazVictoria();
-            CrearBotonMenuPrincipal(interfazVictoria);
+            CrearBotonMenuPrincipal(interfazMuerte);
             CrearBotonCambiarPersonaje(interfazMuerte);
+            CrearBotonMenuPrincipal(interfazVictoria);
             CrearListaObjetivos();
             PuntoExtraccion extraccion = FindAnyObjectByType<PuntoExtraccion>();
             if (extraccion != null) ConfigurarObjetivos(extraccion.EnemigosRequeridos, extraccion.DosieresRequeridos);
-            string briefing = MenuPrincipal.ConsumirMensajeMision();
-            if (!string.IsNullOrEmpty(briefing) && textoObjetivos != null)
-            {
-                briefingActivo = true;
-                mostrarBriefing = StartCoroutine(MostrarBriefing(briefing));
-            }
         }
         if (iconoDosier != null) iconoDosier.gameObject.SetActive(false);
         if (mensajeDosier != null) mensajeDosier.gameObject.SetActive(false);
+    }
+
+    private void Start()
+    {
+        TableroObjetivosListo = textoObjetivos != null && !string.IsNullOrEmpty(textoObjetivos.text);
+        PuntoExtraccion extraccion = PuntoExtraccion.Instancia;
+        if (extraccion == null) return;
+        Canvas canvas = GetComponentInParent<Canvas>();
+        if (canvas == null) canvas = FindAnyObjectByType<Canvas>();
+        if (canvas == null) return;
+
+        GameObject panel = new GameObject("Puntaje", typeof(RectTransform), typeof(InterfazPuntaje));
+        panel.transform.SetParent(canvas.transform, false);
+        ReducirElementoHud(panel.transform);
+        interfazPuntaje = panel.GetComponent<InterfazPuntaje>();
+        interfazPuntaje.Vincular(extraccion.Puntaje);
     }
 
     public void ActualizarListaObjetivos()
@@ -74,16 +107,6 @@ public class GestorInterfaz : MonoBehaviour
         RefrescarObjetivos();
     }
 
-    private System.Collections.IEnumerator MostrarBriefing(string briefing)
-    {
-        if (textoObjetivos == null) yield break;
-        textoObjetivos.text = briefing;
-        yield return new WaitForSecondsRealtime(4f);
-        briefingActivo = false;
-        RefrescarObjetivos();
-        mostrarBriefing = null;
-    }
-
     private void CrearListaObjetivos()
     {
         Canvas canvas = GetComponentInParent<Canvas>();
@@ -92,6 +115,7 @@ public class GestorInterfaz : MonoBehaviour
 
         GameObject panel = new GameObject("MissionObjectives", typeof(RectTransform), typeof(Image));
         panel.transform.SetParent(canvas.transform, false);
+        ReducirElementoHud(panel.transform);
         RectTransform panelRect = (RectTransform)panel.transform;
         panelRect.anchorMin = new Vector2(0f, 1f);
         panelRect.anchorMax = new Vector2(0f, 1f);
@@ -120,9 +144,13 @@ public class GestorInterfaz : MonoBehaviour
 
     public void RegistrarEnemigoEliminado()
     {
+        if (PuntoExtraccion.Instancia != null)
+        {
+            PuntoExtraccion.Instancia.RegistrarEnemigoEliminado();
+            return;
+        }
         if (enemigosRequeridos <= 0) return;
         enemigosEliminados = Mathf.Min(enemigosEliminados + 1, enemigosRequeridos);
-        if (PuntoExtraccion.Instancia != null) PuntoExtraccion.Instancia.RegistrarEnemigoEliminado();
         RefrescarObjetivos();
     }
 
@@ -135,8 +163,8 @@ public class GestorInterfaz : MonoBehaviour
     private void RefrescarObjetivos()
     {
         if (textoObjetivos == null) return;
-        if (briefingActivo) return;
-        bool enemigosCompletados = enemigosEliminados >= enemigosRequeridos;
+        int eliminados = EnemigosEliminados;
+        bool enemigosCompletados = eliminados >= enemigosRequeridos;
         bool dosieresCompletados = dosieresRecuperados >= dosieresRequeridos;
         if (enemigosCompletados && dosieresCompletados)
         {
@@ -148,7 +176,7 @@ public class GestorInterfaz : MonoBehaviour
         string colorDosieres = dosieresCompletados ? "#7DE38D" : "#FFFFFF";
         string objetivos = "";
         if (enemigosRequeridos > 0)
-            objetivos = $"<color={colorEnemigos}>• Eliminar a todos los Enemigos {enemigosEliminados}/{enemigosRequeridos}</color>";
+            objetivos = $"<color={colorEnemigos}>• Eliminar a todos los Enemigos {eliminados}/{enemigosRequeridos}</color>";
         if (dosieresRequeridos > 0)
         {
             if (!string.IsNullOrEmpty(objetivos)) objetivos += "\n";
@@ -161,7 +189,14 @@ public class GestorInterfaz : MonoBehaviour
 
     public void MostrarIndicadorImpacto()
     {
-        Instantiate(interfazImpacto, transform);
+        if (resultadoVisible || interfazImpacto == null) return;
+        if (efectosImpacto == null)
+        {
+            efectosImpacto = new GameObject("Efectos de impacto", typeof(RectTransform)).GetComponent<RectTransform>();
+            efectosImpacto.SetParent(transform, false);
+            UbicarEnPanel(efectosImpacto, 0f, 0f, 1f, 1f);
+        }
+        Instantiate(interfazImpacto, efectosImpacto);
     }
 
     public void Reiniciar()
@@ -190,36 +225,171 @@ public class GestorInterfaz : MonoBehaviour
         Application.Quit();
     }
 
-    public void MostrarInterfazMuerte()
-    {
-        OcultarInterfazJuego();
-        if (interfazMuerte != null) interfazMuerte.SetActive(true);
-        Time.timeScale = 0f;
-        Cursor.lockState = CursorLockMode.None;
-        Cursor.visible = true;
-    }
+    public void MostrarInterfazMuerte() => MostrarResultado(interfazMuerte, false);
 
     public void MostrarInterfazVictoria()
     {
+        if (resultadoVisible) return;
+        if (interfazVictoria == null)
+        {
+            CrearInterfazVictoria();
+            CrearBotonMenuPrincipal(interfazVictoria);
+        }
+        CrearBotonSiguienteMision();
+        MostrarResultado(interfazVictoria, true);
+    }
+
+    private void CrearBotonSiguienteMision()
+    {
+        if (interfazVictoria == null) return;
+        string siguiente = MenuPrincipal.SiguienteMision(SceneManager.GetActiveScene().name);
+        PuntajeMision puntaje = PuntoExtraccion.Instancia?.Puntaje;
+        if (siguiente == null || puntaje == null || !Application.CanStreamedLevelBeLoaded(siguiente)) return;
+
+        Button referencia = interfazVictoria.GetComponentInChildren<Button>(true);
+        if (referencia == null) return;
+        Button boton = Instantiate(referencia, referencia.transform.parent);
+        boton.name = "NextMissionBTN";
+        TMP_Text texto = boton.GetComponentInChildren<TMP_Text>(true);
+        if (texto != null) texto.text = "SIGUIENTE MISIÓN";
+        boton.onClick = new Button.ButtonClickedEvent();
+        boton.onClick.AddListener(() =>
+        {
+            if (MenuPrincipal.CargandoMision) return;
+            foreach (Button opcion in interfazVictoria.GetComponentsInChildren<Button>())
+                opcion.interactable = false;
+            puntaje.GuardarDificultadPara(siguiente);
+            PlayerPrefs.SetString(MenuPrincipal.ClaveEscenaMision, siguiente);
+            PlayerPrefs.Save();
+            MenuPrincipal.CargarMision(siguiente);
+        });
+    }
+
+    private void MostrarResultado(GameObject panel, bool victoria)
+    {
+        if (resultadoVisible) return;
+        resultadoVisible = true;
         OcultarInterfazJuego();
-        if (interfazVictoria == null) CrearInterfazVictoria();
-        if (interfazVictoria != null) interfazVictoria.SetActive(true);
         Time.timeScale = 0f;
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
+        if (panel == null) return;
+
+        panel.SetActive(true);
+        panel.transform.SetAsLastSibling();
+        if (panel.TryGetComponent(out Image fondo)) fondo.color = new Color(0f, 0f, 0f, 0.5f);
+
+        TMP_Text titulo = panel.GetComponentInChildren<TMP_Text>(true);
+        if (titulo != null)
+        {
+            titulo.text = victoria ? "VICTORIA" : "DERROTA";
+            titulo.alignment = TextAlignmentOptions.Center;
+            titulo.fontSize = 54f;
+            UbicarEnPanel(titulo.rectTransform, 0.12f, 0.72f, 0.88f, 0.94f);
+        }
+
+        Button[] botones = panel.GetComponentsInChildren<Button>(true);
+        for (int i = 0; i < botones.Length; i++)
+        {
+            float ancho = 0.78f / botones.Length;
+            float izquierda = 0.11f + ancho * i;
+            UbicarEnPanel((RectTransform)botones[i].transform, izquierda + 0.012f, 0.055f,
+                izquierda + ancho - 0.012f, 0.17f);
+            TMP_Text etiqueta = botones[i].GetComponentInChildren<TMP_Text>(true);
+            if (etiqueta != null)
+            {
+                if (i == 0) etiqueta.text = "REINTENTAR";
+                etiqueta.enableAutoSizing = true;
+                etiqueta.fontSizeMin = 11f;
+                etiqueta.fontSizeMax = 20f;
+            }
+        }
+
+        PuntajeMision puntaje = PuntoExtraccion.Instancia?.Puntaje;
+        if (puntaje == null) return;
+
+        long centesimas = (long)(puntaje.SegundosTranscurridos * 100d);
+        CrearTextoSelector(panel.transform, $"Tiempo de misión  {InterfazPuntaje.FormatearTiempo(centesimas)}", 25f,
+            new Vector2(0.12f, 0.65f), new Vector2(0.88f, 0.72f));
+        CrearTextoSelector(panel.transform, $"Total de la racha  {PuntajeMision.TotalRacha}", 23f,
+            new Vector2(0.12f, 0.60f), new Vector2(0.88f, 0.65f));
+        TMP_Text total = CrearTextoSelector(panel.transform, $"Puntaje final  {puntaje.Total}", 36f,
+            new Vector2(0.12f, 0.53f), new Vector2(0.88f, 0.60f));
+        if (victoria)
+        {
+            total.text = "Puntaje  0";
+            StartCoroutine(AnimarPuntajeVictoria(panel.transform, total, puntaje));
+        }
+    }
+
+    private IEnumerator AnimarPuntajeVictoria(Transform panel, TMP_Text total, PuntajeMision puntaje)
+    {
+        var filas = new (string Nombre, int Cantidad, int Puntos)[]
+        {
+            ("Enemigos eliminados", puntaje.RobotsEliminados, PuntajeMision.PuntosPorRobot),
+            ("Dosieres recogidos", puntaje.DosieresRecogidos, PuntajeMision.PuntosPorDosier),
+            ("Misión completada", 1, PuntajeMision.PuntosPorMision),
+            ("Bono sin morir", puntaje.MuertesAcumuladas == 0 ? 1 : 0, PuntajeMision.BonoSinMorir),
+            ("Bono por tiempo", puntaje.CompletoDentroDelLimite ? 1 : 0, PuntajeMision.BonoRapido),
+            ("Muertes acumuladas", puntaje.MuertesAcumuladas, -PuntajeMision.PenalizacionPorMuerte)
+        };
+
+        yield return new WaitForSecondsRealtime(0.25f);
+        int acumulado = 0;
+        int filasMostradas = 0;
+        foreach (var fila in filas)
+        {
+            if (fila.Cantidad == 0) continue;
+
+            float y = 0.475f - filasMostradas++ * 0.056f;
+            int siguiente = (int)System.Math.Max(0L, acumulado + (long)fila.Cantidad * fila.Puntos);
+            TMP_Text detalle = CrearTextoSelector(panel, $"{fila.Nombre}  {fila.Cantidad} × {fila.Puntos:+0;-0}", 20f,
+                new Vector2(0.15f, y), new Vector2(0.85f, y + 0.055f));
+
+            const float duracion = 0.45f;
+            Vector2 posicion = detalle.rectTransform.anchoredPosition;
+            for (float tiempo = 0f; tiempo < duracion; tiempo += Time.unscaledDeltaTime)
+            {
+                float avance = Mathf.SmoothStep(0f, 1f, tiempo / duracion);
+                detalle.alpha = avance;
+                detalle.rectTransform.anchoredPosition = posicion + Vector2.down * (18f * (1f - avance));
+                total.text = $"Puntaje  {Mathf.RoundToInt(Mathf.Lerp(acumulado, siguiente, avance))}";
+                yield return null;
+            }
+            detalle.alpha = 1f;
+            detalle.rectTransform.anchoredPosition = posicion;
+            acumulado = siguiente;
+            total.text = $"Puntaje  {acumulado}";
+        }
+        total.text = $"Puntaje final  {puntaje.Total}";
+    }
+
+    private static void UbicarEnPanel(RectTransform rect, float izquierda, float abajo, float derecha, float arriba)
+    {
+        rect.anchorMin = new Vector2(izquierda, abajo);
+        rect.anchorMax = new Vector2(derecha, arriba);
+        rect.offsetMin = Vector2.zero;
+        rect.offsetMax = Vector2.zero;
+    }
+
+    private static void ReducirElementoHud(Transform elemento)
+    {
+        if (elemento != null)
+            elemento.localScale = Vector3.Scale(elemento.localScale, new Vector3(EscalaHud, EscalaHud, 1f));
     }
 
     private void OcultarInterfazJuego()
     {
-        if (barraVida != null)
-        {
-            // In the current HUD the bar is inside its own background panel.
-            GameObject contenedorVida = barraVida.transform.parent != null
-                ? barraVida.transform.parent.gameObject
-                : barraVida.gameObject;
-            contenedorVida.SetActive(false);
-        }
+        Transform contenedorVida = ContenedorVida;
+        if (contenedorVida != null) contenedorVida.gameObject.SetActive(false);
         if (textoMunicion != null) textoMunicion.gameObject.SetActive(false);
+        if (textoObjetivos != null) textoObjetivos.transform.parent.gameObject.SetActive(false);
+        if (interfazPuntaje != null) interfazPuntaje.gameObject.SetActive(false);
+        if (iconoDosier != null) iconoDosier.gameObject.SetActive(false);
+        if (mensajeDosier != null) mensajeDosier.gameObject.SetActive(false);
+        if (efectosImpacto != null) efectosImpacto.gameObject.SetActive(false);
+        Transform mira = transform.Find("CrossHair");
+        if (mira != null) mira.gameObject.SetActive(false);
     }
 
     private void CrearInterfazVictoria()
@@ -231,7 +401,6 @@ public class GestorInterfaz : MonoBehaviour
         interfazVictoria.SetActive(false);
         TMP_Text titulo = interfazVictoria.GetComponentInChildren<TMP_Text>(true);
         if (titulo != null) titulo.text = "VICTORIA";
-        CrearBotonMenuPrincipal(interfazVictoria);
     }
 
     private void CrearBotonMenuPrincipal(GameObject panel)
@@ -283,7 +452,8 @@ public class GestorInterfaz : MonoBehaviour
         panelRect.anchorMin = Vector2.zero; panelRect.anchorMax = Vector2.one; panelRect.offsetMin = Vector2.zero; panelRect.offsetMax = Vector2.zero;
         Canvas canvas = panel.GetComponent<Canvas>(); canvas.renderMode = RenderMode.ScreenSpaceOverlay; canvas.sortingOrder = 500;
         CanvasScaler scaler = panel.GetComponent<CanvasScaler>(); scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize; scaler.referenceResolution = new Vector2(1024, 768);
-        panel.GetComponent<Image>().color = new Color(0f, 0f, 0f, 0.9f);
+        panel.GetComponent<Image>().color = new Color(0f, 0f, 0f, 0.5f);
+        if (interfazMuerte != null) interfazMuerte.SetActive(false);
         CrearTextoSelector(panel.transform, "ELIGE TU NUEVO PERSONAJE", 36, new Vector2(0.15f, 0.65f), new Vector2(0.85f, 0.78f));
         CrearBotonSelector(panel.transform, "SCOUT", "Scout", 0.53f);
         CrearBotonSelector(panel.transform, "HEAVY", "Heavy", 0.41f);
@@ -301,12 +471,13 @@ public class GestorInterfaz : MonoBehaviour
         CrearTextoSelector(boton.transform, texto, 26, Vector2.zero, Vector2.one);
     }
 
-    private void CrearTextoSelector(Transform padre, string contenido, float tamano, Vector2 min, Vector2 max)
+    private TextMeshProUGUI CrearTextoSelector(Transform padre, string contenido, float tamano, Vector2 min, Vector2 max)
     {
         GameObject etiqueta = new GameObject("Label", typeof(RectTransform), typeof(TextMeshProUGUI));
         etiqueta.transform.SetParent(padre, false);
         RectTransform rect = (RectTransform)etiqueta.transform; rect.anchorMin = min; rect.anchorMax = max; rect.offsetMin = Vector2.zero; rect.offsetMax = Vector2.zero;
         TextMeshProUGUI texto = etiqueta.GetComponent<TextMeshProUGUI>(); texto.font = TMP_Settings.defaultFontAsset; texto.text = contenido; texto.fontSize = tamano; texto.color = Color.white; texto.alignment = TextAlignmentOptions.Center; texto.raycastTarget = false;
+        return texto;
     }
 
     private void CambiarPersonajeYReiniciar(string clase)
@@ -328,6 +499,7 @@ public class GestorInterfaz : MonoBehaviour
 
     public bool MostrarMensajeDosier(Sprite icono, string mensaje, float duracion)
     {
+        if (resultadoVisible) return true;
         bool mostrado = false;
         if (iconoDosier != null)
         {

@@ -1022,6 +1022,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7bcf9722d9c24e8f9e8c0d7efc3bf7c4, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MenuPrincipal
+  lienzoInicio: {fileID: 102}
+  fondosInicio:
+  - {fileID: 2800000, guid: 0d9c5dc4f19940b7b78bdb6e67ff533c, type: 3}
+  - {fileID: 2800000, guid: 1a9581d434ce4141a4802d899d023796, type: 3}
+  fondoCargaPasarelas: {fileID: 2800000, guid: 01b12d04f6af42b8a9867d54c1eb78d4, type: 3}
+  fondoCargaAserradero: {fileID: 2800000, guid: 30235718afec4fcd87827af189d06f9c, type: 3}
 --- !u!1 &910
 GameObject:
   m_ObjectHideFlags: 0

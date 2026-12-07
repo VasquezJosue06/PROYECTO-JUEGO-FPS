@@ -24,23 +24,27 @@ public sealed class DosierAvisoRecogida : MonoBehaviour
     private void OnGUI()
     {
         if (string.IsNullOrEmpty(mensaje) || Time.unscaledTime >= ocultarEn) return;
+        if (GestorInterfaz.Instancia != null && GestorInterfaz.Instancia.ResultadoVisible) return;
 
-        const float ancho = 380f;
-        const float height = 86f;
-        Rect panel = new Rect((Screen.width - ancho) * 0.5f, Screen.height * 0.78f, ancho, height);
+        const float escala = GestorInterfaz.EscalaHud;
+        const float ancho = 380f * escala;
+        const float alto = 86f * escala;
+        Rect panel = new Rect((Screen.width - ancho) * 0.5f, Screen.height * 0.78f, ancho, alto);
         GUI.Box(panel, GUIContent.none);
         if (icono != null)
-            GUI.DrawTexture(new Rect(panel.x + 14f, panel.y + 13f, 60f, 60f), icono.texture, ScaleMode.ScaleToFit, true);
+            GUI.DrawTexture(new Rect(panel.x + 14f * escala, panel.y + 13f * escala, 60f * escala, 60f * escala),
+                icono.texture, ScaleMode.ScaleToFit, true);
 
         var estilo = new GUIStyle(GUI.skin.label)
         {
             alignment = TextAnchor.MiddleLeft,
-            fontSize = 22,
+            fontSize = Mathf.RoundToInt(22f * escala),
             fontStyle = FontStyle.Bold,
             wordWrap = true
         };
         estilo.normal.textColor = Color.white;
-        float izquierda = icono != null ? 88f : 20f;
-        GUI.Label(new Rect(panel.x + izquierda, panel.y + 8f, ancho - izquierda - 14f, height - 16f), mensaje, estilo);
+        float izquierda = (icono != null ? 88f : 20f) * escala;
+        GUI.Label(new Rect(panel.x + izquierda, panel.y + 8f * escala,
+            ancho - izquierda - 14f * escala, alto - 16f * escala), mensaje, estilo);
     }
 }

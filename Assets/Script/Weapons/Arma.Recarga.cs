@@ -124,6 +124,7 @@ public partial class Arma
         {
             ReproducirAnimacion("@reload_loop");
             yield return new WaitForSeconds(DuracionClip("@reload_loop"));
+            if (municionActual >= capacidadMaxima || municionReserva == 0) break;
             municionActual++;
             if (municionReserva > 0) municionReserva--;
             ActualizarInterfazMunicion();

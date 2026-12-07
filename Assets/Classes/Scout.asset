@@ -20,6 +20,8 @@ MonoBehaviour:
   velocidadSaltoAereo: 6.8
   gravedad: 20.3
   multiplicadorVelocidadAtras: 0.9
+  probabilidadEsquivarBala: 0.25
+  probabilidadRecibirBalaCercana: 0
   armaPrincipal: {fileID: 721620420001, guid: fa562c104949fcc4f8d8721b2f4d2038, type: 3}
   armaSecundaria: {fileID: 721620420001, guid: f63bcf46fa93436a9e81151d94e4dd3a, type: 3}
   armasAdicionales: []
