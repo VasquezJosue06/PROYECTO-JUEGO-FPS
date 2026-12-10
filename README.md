@@ -1,9 +1,9 @@
 # Mercs vs. Machines
 
 - [Jugar en Unity Play](https://play.unity.com/en/games/4509dfd5-1020-4d31-b26a-70de57d06980/mercs-vs-machines)
-- [Descargar la versión de Windows (.rar) en Google Drive](https://drive.google.com/file/d/1B_YwurYUtJJnFsIrDrVsxVEC9fVKux8F/view?usp=drive_link)
+- [Descargar la versión de Windows (.zip) en Google Drive](https://drive.google.com/file/d/1e9eWYCWjhoRRxIDYElBx8Ie20Zj60PNZ/view?usp=drive_link)
 
-Para jugar en Windows, extrae todo el archivo RAR y abre el ejecutable `.exe` desde la carpeta extraída. Mantén el ejecutable junto a los demás archivos del juego.
+Para jugar en Windows, extrae todo el archivo ZIP y abre el ejecutable `.exe` desde la carpeta extraída. Mantén el ejecutable junto a los demás archivos del juego.
 
 **Mercs vs. Machines** es un FPS 3D para PC desarrollado en Unity 6. Elige Scout o Heavy, combate robots y cumple los objetivos de cuatro misiones.
 
