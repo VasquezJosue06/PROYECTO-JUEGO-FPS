@@ -104,6 +104,26 @@ public partial class Arma : MonoBehaviour
         : minigunAnimada ? municionActual : municionReserva < 0 ? -1 : municionActual + municionReserva;
     public bool EstaRecargando => estaRecargando;
     private int municionActual;
+    private Vector3 municionInicialProporcional = Vector3.one;
+    private int cargadorInicial;
+    private int reservaInicial;
+    private bool TieneMunicion => OpcionesJuego.MunicionInfinita || municionActual > 0;
+    internal Vector3 ProporcionesMunicion
+    {
+        get
+        {
+            if (!inicializado || (municionActual == cargadorInicial && municionReserva == reservaInicial))
+                return municionInicialProporcional;
+
+            float cargador = capacidadMaxima > 0 ? (float)municionActual / capacidadMaxima : 0f;
+            if (capacidadReserva <= 0) return new Vector3(cargador, cargador, cargador);
+
+            float reserva = (float)municionReserva / capacidadReserva;
+            float total = (float)(municionActual + municionReserva) / (capacidadMaxima + capacidadReserva);
+            return new Vector3(cargador, reserva, total);
+        }
+        set => municionInicialProporcional = value;
+    }
     private bool estaRecargando = false;
     private float siguienteDisparoEn = 0f;
     internal void ReabastecerDesdeCaja(int porcentajeReserva)
@@ -126,8 +146,10 @@ public partial class Arma : MonoBehaviour
 
     void Start()
     {
-        municionActual = capacidadMaxima;
-        municionReserva = capacidadReserva;
+        float proporcionCargador = capacidadReserva <= 0 ? municionInicialProporcional.z : municionInicialProporcional.x;
+        municionActual = cargadorInicial = Mathf.RoundToInt(capacidadMaxima * proporcionCargador);
+        municionReserva = reservaInicial = capacidadReserva < 0 ? capacidadReserva :
+            Mathf.RoundToInt(capacidadReserva * municionInicialProporcional.y);
         propietario = transform.root;
         colisionadoresPropietario = propietario.GetComponentsInChildren<Collider>();
         if (UsaAnimaciones)
@@ -167,20 +189,21 @@ public partial class Arma : MonoBehaviour
         if(estaRecargando) return;
         if(Time.time < siguienteDisparoEn) return;
 
-        if(municionActual <= 0)
+        if(!TieneMunicion)
         {
             StartCoroutine(Reload());
             return;
         }
 
         siguienteDisparoEn = Time.time + frecuenciaDisparo;
-        municionActual--;
+        if (!OpcionesJuego.MunicionInfinita) municionActual--;
         ActualizarInterfazMunicion();
 
         GestorAudio.Instancia.ReproducirEfectoSonoro(sonidoDisparo, 0.25f);
 
         Quaternion adjustedRotation = puntoGeneracionProyectil.rotation * Quaternion.Euler(-1f, -1f, 0);
 
+        PuntoExtraccion.Instancia?.Puntaje.IniciarCronometro();
         Instantiate(proyectil, puntoGeneracionProyectil.position, adjustedRotation);
         Instantiate(fogonazoArma, puntoGeneracionProyectil.position, puntoGeneracionProyectil.rotation);
 
@@ -203,7 +226,7 @@ public partial class Arma : MonoBehaviour
         if (GestorInterfaz.Instancia == null || GestorInterfaz.Instancia.textoMunicion == null) return;
         DisparoJugador controlador = GetComponentInParent<DisparoJugador>();
         if (controlador != null && controlador.armaActual != this) return;
-        GestorInterfaz.Instancia.textoMunicion.text = capacidadReserva >= 0
+        GestorInterfaz.Instancia.textoMunicion.text = OpcionesJuego.MunicionInfinita ? "∞" : capacidadReserva >= 0
             ? municionActual + " / " + municionReserva : municionActual.ToString();
     }
 

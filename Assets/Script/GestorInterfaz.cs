@@ -18,6 +18,7 @@ public class GestorInterfaz : MonoBehaviour
 
     [SerializeField] private Image barraVida;
     [SerializeField] private Gradient gradienteVida;
+    private TMP_Text porcentajeVida;
 
     [Header("Dosier")]
     [SerializeField] private Image iconoDosier;
@@ -55,6 +56,17 @@ public class GestorInterfaz : MonoBehaviour
 
         Instancia = this;
         ReducirElementoHud(ContenedorVida);
+        if (barraVida != null)
+        {
+            porcentajeVida = CrearTextoSelector(barraVida.transform, "100%", 24f, Vector2.zero, Vector2.one);
+            porcentajeVida.name = "Porcentaje de vida";
+            porcentajeVida.fontStyle = FontStyles.Bold;
+            porcentajeVida.outlineColor = Color.black;
+            porcentajeVida.outlineWidth = 0.20f;
+            porcentajeVida.enableAutoSizing = true;
+            porcentajeVida.fontSizeMin = 8f;
+            porcentajeVida.fontSizeMax = 24f;
+        }
         ReducirElementoHud(textoMunicion != null ? textoMunicion.transform : null);
         ReducirElementoHud(transform.Find("CrossHair"));
         ReducirElementoHud(iconoDosier != null ? iconoDosier.transform : null);
@@ -235,8 +247,30 @@ public class GestorInterfaz : MonoBehaviour
             CrearInterfazVictoria();
             CrearBotonMenuPrincipal(interfazVictoria);
         }
-        CrearBotonSiguienteMision();
+        if (SceneManager.GetActiveScene().name == MisionOriginal.Aserradero)
+            CrearBotonCreditos();
+        else
+            CrearBotonSiguienteMision();
         MostrarResultado(interfazVictoria, true);
+    }
+
+    private void CrearBotonCreditos()
+    {
+        if (interfazVictoria == null) return;
+        Button referencia = interfazVictoria.GetComponentInChildren<Button>(true);
+        if (referencia == null) return;
+
+        Button boton = Instantiate(referencia, referencia.transform.parent);
+        boton.name = "CreditsButton";
+        boton.GetComponentInChildren<TMP_Text>(true).text = "CRÉDITOS";
+        boton.onClick = new Button.ButtonClickedEvent();
+        boton.onClick.AddListener(MostrarCreditos);
+    }
+
+    private void MostrarCreditos()
+    {
+        interfazVictoria.SetActive(false);
+        PantallaCreditos.Mostrar("MENÚ PRINCIPAL", VolverAlMenuPrincipal);
     }
 
     private void CrearBotonSiguienteMision()
@@ -324,27 +358,30 @@ public class GestorInterfaz : MonoBehaviour
 
     private IEnumerator AnimarPuntajeVictoria(Transform panel, TMP_Text total, PuntajeMision puntaje)
     {
-        var filas = new (string Nombre, int Cantidad, int Puntos)[]
+        var filas = new System.Collections.Generic.List<(string Nombre, int Cantidad, int Puntos)>
         {
             ("Enemigos eliminados", puntaje.RobotsEliminados, PuntajeMision.PuntosPorRobot),
             ("Dosieres recogidos", puntaje.DosieresRecogidos, PuntajeMision.PuntosPorDosier),
             ("Misión completada", 1, PuntajeMision.PuntosPorMision),
             ("Bono sin morir", puntaje.MuertesAcumuladas == 0 ? 1 : 0, PuntajeMision.BonoSinMorir),
-            ("Bono por tiempo", puntaje.CompletoDentroDelLimite ? 1 : 0, PuntajeMision.BonoRapido),
-            ("Muertes acumuladas", puntaje.MuertesAcumuladas, -PuntajeMision.PenalizacionPorMuerte)
+            ("Bono por tiempo", puntaje.CompletoDentroDelLimite ? 1 : 0, PuntajeMision.BonoRapido)
         };
+        foreach (var ajuste in puntaje.AjustesOpciones)
+            filas.Add((ajuste.Nombre, 1, ajuste.Puntos));
+        filas.Add(("Muertes acumuladas", puntaje.MuertesAcumuladas, -PuntajeMision.PenalizacionPorMuerte));
+        filas.RemoveAll(fila => fila.Cantidad == 0);
+        float altoFila = Mathf.Min(0.056f, 0.31f / Mathf.Max(1, filas.Count));
+        float tamanoFila = altoFila < 0.038f ? 15f : 20f;
 
         yield return new WaitForSecondsRealtime(0.25f);
         int acumulado = 0;
         int filasMostradas = 0;
         foreach (var fila in filas)
         {
-            if (fila.Cantidad == 0) continue;
-
-            float y = 0.475f - filasMostradas++ * 0.056f;
+            float y = 0.53f - ++filasMostradas * altoFila;
             int siguiente = (int)System.Math.Max(0L, acumulado + (long)fila.Cantidad * fila.Puntos);
-            TMP_Text detalle = CrearTextoSelector(panel, $"{fila.Nombre}  {fila.Cantidad} × {fila.Puntos:+0;-0}", 20f,
-                new Vector2(0.15f, y), new Vector2(0.85f, y + 0.055f));
+            TMP_Text detalle = CrearTextoSelector(panel, $"{fila.Nombre}  {fila.Cantidad} × {fila.Puntos:+0;-0}", tamanoFila,
+                new Vector2(0.15f, y), new Vector2(0.85f, y + altoFila));
 
             const float duracion = 0.45f;
             Vector2 posicion = detalle.rectTransform.anchoredPosition;
@@ -491,8 +528,8 @@ public class GestorInterfaz : MonoBehaviour
     {
         if (barraVida == null) return;
         float vidaProporcional = Mathf.Clamp01((float)vida / Mathf.Max(1, vidaMaxima));
-        if (gradienteVida == null) return;
-        barraVida.color = gradienteVida.Evaluate(vidaProporcional);
+        if (gradienteVida != null) barraVida.color = gradienteVida.Evaluate(vidaProporcional);
+        if (porcentajeVida != null) porcentajeVida.text = $"{Mathf.RoundToInt(vidaProporcional * 100f)}%";
         barraVida.fillAmount = vidaProporcional;
 
     }

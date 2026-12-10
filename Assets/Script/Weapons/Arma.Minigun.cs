@@ -10,15 +10,15 @@ public partial class Arma
         if (!minigunAnimada || !inicializado || !isActiveAndEnabled || animadorArma == null) return;
         bool requested = Time.time >= disponibleEn && (fire || spin);
         animadorArma.SetBool("Spin", requested);
-        animadorArma.SetBool("Fire", requested && fire && municionActual > 0);
+        animadorArma.SetBool("Fire", requested && fire && TieneMunicion);
         AnimatorStateInfo estado = animadorArma.GetCurrentAnimatorStateInfo(0);
         bool fullySpun = estado.IsName("@spool_idle") || estado.IsName("@fire");
         EstaGirando = requested || fullySpun || estado.IsName("@spool_up") || estado.IsName("@spool_down");
         if (fullySpun && !giroEstabaCompleto) giroCompletoEn = Time.time;
         giroEstabaCompleto = fullySpun;
         if (Time.timeScale <= 0f || !fire || !requested || !estado.IsName("@fire") ||
-            municionActual <= 0 || Time.time < siguienteDisparoEn || camaraApuntado == null) return;
-        municionActual--;
+            !TieneMunicion || Time.time < siguienteDisparoEn || camaraApuntado == null) return;
+        if (!OpcionesJuego.MunicionInfinita) municionActual--;
         siguienteDisparoEn = Time.time + Mathf.Max(0.01f, frecuenciaDisparo);
         ActualizarInterfazMunicion();
         if (sonidoDisparo != null && GestorAudio.Instancia != null)

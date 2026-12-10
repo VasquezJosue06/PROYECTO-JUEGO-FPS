@@ -7,6 +7,7 @@ public class Proyectil : MonoBehaviour
     [SerializeField] private float duracion = 4f;
     [SerializeField, Min(0)] private int danio = ClasesEnemigo.DanioEstandar;
     public int Danio => danio;
+    internal bool DisparadoPorEnemigo { get; private set; }
 
     private Rigidbody cuerpoRigido;
     private VidaJugador objetivo;
@@ -15,13 +16,20 @@ public class Proyectil : MonoBehaviour
     private bool impactoResuelto;
     private bool pasoCercanoEvaluado;
 
-    public void ConfigurarDisparo(float cantidad, VidaJugador jugador, Collider colisionador, bool disparoDeAviso)
+    public void ConfigurarDisparo(float cantidad, VidaJugador jugador, Collider colisionador, bool disparoDeAviso, Enemigo tirador)
     {
+        DisparadoPorEnemigo = true;
+        if (TryGetComponent(out Collider bala))
+        {
+            foreach (Collider propio in tirador.GetComponentsInChildren<Collider>())
+                Physics.IgnoreCollision(bala, propio);
+        }
+
         if (disparoDeAviso)
         {
             danio = 0;
             impactoResuelto = true;
-            if (colisionador != null && TryGetComponent(out Collider bala))
+            if (colisionador != null && bala != null)
                 Physics.IgnoreCollision(bala, colisionador);
             return;
         }

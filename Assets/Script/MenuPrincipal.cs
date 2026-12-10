@@ -5,11 +5,11 @@ using System.Collections;
 using TMPro;
 using UnityEngine.UI;
 
-public class MenuPrincipal : MonoBehaviour
+public partial class MenuPrincipal : MonoBehaviour
 {
     public const string ClaveEscenaMision = "MisionSeleccionada";
     public const string ClaveClaseJugador = "ClaseJugadorSeleccionada";
-    private const string Escena2Fort = "2Fort Playable";
+    internal const string Escena2Fort = "2Fort Playable";
     internal const string EscenaDustbowl = "Dustbowl Playable";
 
     internal static string SiguienteMision(string escena) => escena switch
@@ -36,8 +36,95 @@ public class MenuPrincipal : MonoBehaviour
 
     private void Start()
     {
+        AudioListener.volume = Mathf.Clamp01(OpcionesJuego.Leer("Volumen", 1f));
+#if !UNITY_WEBGL || UNITY_EDITOR
+        if (PlayerPrefs.HasKey(OpcionesJuego.Prefijo + "Pantalla"))
+            OpcionesJuego.Pantalla(OpcionesJuego.Activa("Pantalla"));
+#endif
+        CrearBotonesInicio();
         if (lienzoInicio != null && fondosInicio != null && fondosInicio.Length >= 2)
             StartCoroutine(AlternarFondos());
+    }
+
+    private void CrearBotonesInicio()
+    {
+        if (lienzoInicio == null) return;
+        var iniciar = lienzoInicio.transform.Find("StartMissionButton") as RectTransform;
+        var salir = lienzoInicio.transform.Find("ExitButton") as RectTransform;
+        if (iniciar == null || salir == null) return;
+
+        AgregarBotonInicio(iniciar, salir, "Cómo jugar", "HowToPlayButton", -12f, MostrarControles);
+        AgregarBotonInicio(iniciar, salir, "Opciones", "OptionsButton", -86f, MostrarOpciones);
+        iniciar.anchoredPosition = new Vector2(iniciar.anchoredPosition.x, 62f);
+        salir.anchoredPosition = new Vector2(salir.anchoredPosition.x, -160f);
+    }
+
+    private static void AgregarBotonInicio(RectTransform iniciar, RectTransform salir, string etiqueta,
+        string nombre, float y, UnityEngine.Events.UnityAction accion)
+    {
+        RectTransform nuevo = Instantiate(iniciar, iniciar.parent);
+        nuevo.name = nombre;
+        nuevo.SetSiblingIndex(salir.GetSiblingIndex());
+        nuevo.anchoredPosition = new Vector2(iniciar.anchoredPosition.x, y);
+        nuevo.GetComponentInChildren<TMP_Text>().text = etiqueta;
+        Button boton = nuevo.GetComponent<Button>();
+        boton.onClick = new Button.ButtonClickedEvent();
+        boton.onClick.AddListener(accion);
+    }
+
+    private void MostrarControles()
+    {
+        if (selector != null) return;
+        selector = CrearPanel("CÓMO JUGAR", "Elimina robots y cumple los objetivos de cada misión.");
+        selector.GetComponent<Image>().color = new Color(0.035f, 0.05f, 0.07f, 0.98f);
+        var izquierda = new System.Collections.Generic.List<string>();
+        var derecha = new System.Collections.Generic.List<string>();
+        foreach (var control in OpcionesJuego.Controles)
+        {
+            if (!OpcionesJuego.MostrarControl(control.Accion)) continue;
+
+            string tecla = NombreTecla(control.Accion, control.Indice, control.Original);
+            if (control.Accion == "Shoot" && OpcionesJuego.Tecla("Shoot", 0).Length == 0)
+                tecla += " o Ctrl";
+
+            var columna = control.Accion is "Move" or "Jump" ? izquierda : derecha;
+            columna.Add(control.Etiqueta + " · " + tecla);
+        }
+        izquierda.Add("Mirar y apuntar · Ratón o flechas");
+        derecha.Add("Cambiar arma · Rueda");
+        if (OpcionesJuego.CambioClase)
+        {
+            izquierda.Add("Scout · F1");
+            derecha.Add("Heavy · F2");
+        }
+
+        CrearColumnaControles(izquierda, 0.12f, 0.47f, TextAlignmentOptions.MidlineLeft);
+        CrearColumnaControles(derecha, 0.53f, 0.88f, TextAlignmentOptions.MidlineRight);
+
+        var separador = new GameObject("Separador de controles", typeof(RectTransform), typeof(Image));
+        var linea = (RectTransform)separador.transform;
+        linea.SetParent(selector.transform, false);
+        Marco(linea, 0.5f, 0.27f, 0.5f, 0.60f);
+        linea.sizeDelta = new Vector2(2f, 0f);
+        var imagen = separador.GetComponent<Image>();
+        imagen.color = new Color(0.56f, 0.79f, 0.98f, 0.55f);
+        imagen.raycastTarget = false;
+
+        AgregarBoton(selector.transform, "VOLVER", CerrarSelector);
+        var volver = (RectTransform)selector.GetComponentInChildren<Button>().transform;
+        volver.anchorMin = new Vector2(0.28f, 0.12f);
+        volver.anchorMax = new Vector2(0.72f, 0.20f);
+    }
+
+    private void CrearColumnaControles(System.Collections.Generic.List<string> filas,
+        float izquierda, float derecha, TextAlignmentOptions alineacion)
+    {
+        TextMeshProUGUI texto = CrearTexto(selector.transform, string.Join("\n", filas), 23f,
+            new Vector2(izquierda, 0.24f), new Vector2(derecha, 0.63f));
+        texto.alignment = alineacion;
+        texto.enableAutoSizing = true;
+        texto.fontSizeMin = 13f;
+        texto.fontSizeMax = 23f;
     }
 
     private IEnumerator AlternarFondos()

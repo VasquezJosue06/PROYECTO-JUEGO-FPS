@@ -8,7 +8,8 @@ mergeInto(LibraryManager.library, {
         disparoPendiente: false,
         solicitud: 0,
         esperandoRespuesta: false,
-        giroEnBorde: 0,
+        giroHorizontalEnBorde: 0,
+        giroVerticalEnBorde: 0,
         x: 0,
         y: 0,
 
@@ -77,14 +78,10 @@ mergeInto(LibraryManager.library, {
                     if (!captura.modoAlternativo || evento.target !== canvas) return;
                     var rect = canvas.getBoundingClientRect();
                     // El iframe puede mostrar solo una parte del canvas de Unity.
-                    var bordeIzquierdo = Math.max(0, rect.left);
-                    var bordeDerecho = Math.min(documento.documentElement.clientWidth, rect.right);
-                    var zona = Math.min(40, (bordeDerecho - bordeIzquierdo) * 0.12);
-                    var izquierda = Math.max(0, zona - (evento.clientX - bordeIzquierdo));
-                    var derecha = Math.max(0, zona - (bordeDerecho - evento.clientX));
-                    captura.giroEnBorde = zona > 0
-                        ? Math.max(-1, Math.min(1, (derecha - izquierda) / zona))
-                        : 0;
+                    captura.giroHorizontalEnBorde = captura.calcularGiroEnBorde(evento.clientX,
+                        Math.max(0, rect.left), Math.min(documento.documentElement.clientWidth, rect.right));
+                    captura.giroVerticalEnBorde = -captura.calcularGiroEnBorde(evento.clientY,
+                        Math.max(0, rect.top), Math.min(documento.documentElement.clientHeight, rect.bottom));
                 }
                 captura.x += evento.movementX || 0;
                 captura.y -= evento.movementY || 0;
@@ -115,9 +112,18 @@ mergeInto(LibraryManager.library, {
             documento.defaultView.addEventListener("blur", function () { captura.liberar(); });
         },
 
+        calcularGiroEnBorde: function (cursor, inicio, fin) {
+            var zona = Math.min(40, (fin - inicio) * 0.12);
+            if (zona <= 0) return 0;
+            var bordeInicial = Math.max(0, zona - (cursor - inicio));
+            var bordeFinal = Math.max(0, zona - (fin - cursor));
+            return Math.max(-1, Math.min(1, (bordeFinal - bordeInicial) / zona));
+        },
+
         limpiarEntrada: function () {
             this.limpiarDelta();
-            this.giroEnBorde = 0;
+            this.giroHorizontalEnBorde = 0;
+            this.giroVerticalEnBorde = 0;
             this.disparoPresionado = false;
             this.disparoPendiente = false;
         },
@@ -151,9 +157,9 @@ mergeInto(LibraryManager.library, {
             else if (captura.modoAlternativo) modo = 2;
         }
         // El cursor puede quedarse quieto en el borde mientras la cámara sigue girando.
-        var giroContinuo = modo === 2 ? captura.giroEnBorde * 1000 * segundos : 0;
-        HEAPF32[salidaX >> 2] = modo ? captura.x + giroContinuo : 0;
-        HEAPF32[salidaY >> 2] = modo ? captura.y : 0;
+        var giroContinuo = modo === 2 ? 1000 * segundos : 0;
+        HEAPF32[salidaX >> 2] = modo ? captura.x + captura.giroHorizontalEnBorde * giroContinuo : 0;
+        HEAPF32[salidaY >> 2] = modo ? captura.y + captura.giroVerticalEnBorde * giroContinuo : 0;
         captura.limpiarDelta();
         var disparando = modo && (captura.disparoPresionado || captura.disparoPendiente);
         captura.disparoPendiente = false;
