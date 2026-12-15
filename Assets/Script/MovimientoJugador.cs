@@ -87,9 +87,10 @@ public class MovimientoJugador : MonoBehaviour
 
     private void IntentarSaltar()
     {
-        if (disparo != null && disparo.armaActual != null && disparo.armaActual.EstaGirando) return;
-        if (!estaEnSuelo && saltosAereosUsados >= saltosAereos) return;
+        if (!OpcionesJuego.Dios && disparo != null && disparo.armaActual != null && disparo.armaActual.EstaGirando) return;
+        if (!OpcionesJuego.Dios && !estaEnSuelo && saltosAereosUsados >= saltosAereos) return;
         float velocidad = estaEnSuelo ? fuerzaSalto : velocidadSaltoAereo;
+        if (OpcionesJuego.Dios) velocidad = Mathf.Max(velocidad, fuerzaSalto);
         if (!estaEnSuelo) saltosAereosUsados++;
         // Set vertical speed so a falling Scout gets a full air jump, independent of mass.
         Vector3 velocidadActual = cuerpoRigido.linearVelocity;

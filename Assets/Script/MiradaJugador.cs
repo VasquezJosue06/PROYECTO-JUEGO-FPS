@@ -16,6 +16,7 @@ public class MiradaJugador : MonoBehaviour
     [SerializeField] private Transform camara;
 
     private float rotacionX = 0f;
+    private bool invertirEjeY;
     private const float LimiteVertical = 89f;
     private const float VelocidadGiroTeclado = 100f;
 
@@ -24,6 +25,7 @@ public class MiradaJugador : MonoBehaviour
     private float velocidadDesvanecimientoTemblor = 1.5f;
     private Vector3 posicionInicialCamara;
     private Rigidbody cuerpoRigido;
+    private Camera camaraVista;
     private float giroHorizontal;
 #if UNITY_WEBGL && !UNITY_EDITOR
     private bool capturaHabilitada;
@@ -49,6 +51,11 @@ public class MiradaJugador : MonoBehaviour
     }
     void Start()
     {
+        OpcionesJuego.AplicarControles(GetComponent<UnityEngine.InputSystem.PlayerInput>());
+        sensibilidadRaton = Mathf.Clamp(OpcionesJuego.Leer("Sensibilidad", sensibilidadRaton), 0.02f, 0.5f);
+        invertirEjeY = OpcionesJuego.Activa("InvertirEjeY");
+        Enemigo.ActualizarCupos(transform);
+        if (OpcionesJuego.Demonio) CajaAparicionEnemigos.IniciarDemonio(this);
         if (camara == null)
         {
             Debug.LogError("PlayerLoock necesita una cámara asignada en el campo Cam.", this);
@@ -62,6 +69,10 @@ public class MiradaJugador : MonoBehaviour
         if (GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset pipeline)
             pipeline.renderScale = Mathf.Min(pipeline.renderScale, 0.7f);
 #endif
+        if (camara.TryGetComponent(out camaraVista))
+            camaraVista.fieldOfView = PlayerPrefs.HasKey(OpcionesJuego.Prefijo + "Fov")
+                ? Mathf.Clamp(OpcionesJuego.Leer("Fov", 100f), 90f, 120f)
+                : camaraVista.fieldOfView;
         posicionInicialCamara = camara.localPosition;
         rotacionX = NormalizeAngle(camara.localEulerAngles.x);
         giroHorizontal = cuerpoRigido != null ? cuerpoRigido.rotation.eulerAngles.y : transform.eulerAngles.y;
@@ -72,7 +83,14 @@ public class MiradaJugador : MonoBehaviour
         Vector2 movimientoRaton = LeerMovimientoRaton();
         if (Time.timeScale <= 0f) return;
         AplicarMirada(movimientoRaton);
+        RevisarCuposEnemigos();
         ActualizarTemblor();
+    }
+
+    internal void RevisarCuposEnemigos()
+    {
+        Vector3 velocidad = cuerpoRigido != null ? cuerpoRigido.linearVelocity : Vector3.zero;
+        Enemigo.ActualizarCupos(transform, camaraVista, velocidad);
     }
 
     private Vector2 LeerMovimientoRaton()
@@ -115,7 +133,7 @@ public class MiradaJugador : MonoBehaviour
             giro += direccion.normalized * VelocidadGiroTeclado * Time.deltaTime;
         }
 
-        rotacionX -= giro.y;
+        rotacionX += invertirEjeY ? giro.y : -giro.y;
         // Avoid the exact pole where the view direction becomes numerically
         // unstable, while allowing a near full vertical look in every build.
         rotacionX = Mathf.Clamp(rotacionX, -LimiteVertical, LimiteVertical);
@@ -151,7 +169,7 @@ public class MiradaJugador : MonoBehaviour
         float ancho = Mathf.Min(520f, Screen.width - 24f);
         GUI.Box(new Rect((Screen.width - ancho) * 0.5f, Screen.height * 0.82f, ancho, 44f),
             alternativo
-                ? "Acerca el ratón a un borde lateral del juego para seguir girando.\nClic central para reintentar la captura."
+                ? "Acerca el ratón a cualquier borde para seguir moviendo la cámara.\nClic central para reintentar la captura."
                 : "Haz clic en el juego para capturar el ratón. También puedes mirar con las flechas.",
             estiloAvisoCaptura);
     }

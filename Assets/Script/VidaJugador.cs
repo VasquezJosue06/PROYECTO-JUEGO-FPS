@@ -22,10 +22,10 @@ public class VidaJugador : MonoBehaviour
         ayudaSalud.RegistrarCaja();
     }
 
-    public void AplicarVidaMaxima(int valor)
+    public void AplicarVidaMaxima(int valor, float proporcion = 1f)
     {
         VidaMaxima = Mathf.Max(1, valor);
-        vida = VidaMaxima;
+        vida = Mathf.Clamp(Mathf.RoundToInt(VidaMaxima * proporcion), 1, VidaMaxima);
         ProbabilidadBotinSalud();
         if (GestorInterfaz.Instancia != null) GestorInterfaz.Instancia.ActualizarVida(vida, VidaMaxima);
     }
@@ -36,6 +36,16 @@ public class VidaJugador : MonoBehaviour
         vida = Mathf.Min(VidaMaxima, vida + cantidad);
         ProbabilidadBotinSalud();
         if (GestorInterfaz.Instancia != null) GestorInterfaz.Instancia.ActualizarVida(vida, VidaMaxima);
+    }
+
+    private float proximaRegeneracion;
+
+    private void Update()
+    {
+        if (!OpcionesJuego.Regeneracion || vida <= 0 || vida >= VidaMaxima ||
+            Time.timeScale <= 0f || Time.time < proximaRegeneracion) return;
+        proximaRegeneracion = Time.time + 1f;
+        Curar(Mathf.Max(1, Mathf.RoundToInt(VidaMaxima * 0.05f)));
     }
 
     [SerializeField] private AudioClip sonidoImpacto;
@@ -52,7 +62,7 @@ public class VidaJugador : MonoBehaviour
 
     internal bool RecibirBala(int danio, bool pasoCerca)
     {
-        if (vida <= 0 || danio <= 0) return false;
+        if (OpcionesJuego.Dios || vida <= 0 || danio <= 0) return false;
         if (pasoCerca)
         {
             float probabilidad = ProbabilidadRecibirBalaCercana;
@@ -70,8 +80,9 @@ public class VidaJugador : MonoBehaviour
 
     private void RestarVida(int cantidadARestar)
     {
-        if (vida <= 0) return;
+        if (OpcionesJuego.Dios || vida <= 0) return;
         vida -= cantidadARestar;
+        proximaRegeneracion = Time.time + 3f;
         ProbabilidadBotinSalud();
         MiradaJugador.Instancia.AplicarTemblor(0.1f, 0.25f);
         GestorInterfaz.Instancia.MostrarIndicadorImpacto();

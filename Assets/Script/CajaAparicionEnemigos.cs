@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
 
@@ -41,6 +42,52 @@ public sealed class CajaAparicionEnemigos : MonoBehaviour
         DosierRecogida.CualquierDosierRecogido -= Activar;
     }
 
+    internal static void IniciarDemonio(MonoBehaviour jugador)
+    {
+        var escena = jugador.gameObject.scene;
+        var cajas = FindObjectsByType<CajaAparicionEnemigos>(FindObjectsSortMode.None);
+        bool hayCajas = false;
+        foreach (CajaAparicionEnemigos caja in cajas)
+        {
+            if (caja.gameObject.scene != escena || caja.enemigo == null || !caja.isActiveAndEnabled) continue;
+            caja.StartCoroutine(caja.AparecerPorTandas(null, demonio: true));
+            hayCajas = true;
+        }
+        if (hayCajas) return;
+
+        var puntos = new List<(Vector3 Posicion, Quaternion Rotacion)>();
+        Enemigo modelo = null;
+        foreach (Enemigo robot in FindObjectsByType<Enemigo>(FindObjectsSortMode.None))
+        {
+            if (robot.gameObject.scene != escena || !robot.isActiveAndEnabled) continue;
+            if (modelo == null) modelo = robot;
+            puntos.Add((robot.transform.position, robot.transform.rotation));
+        }
+        if (modelo == null) return;
+
+        var plantilla = new GameObject("Plantilla de refuerzos");
+        plantilla.transform.SetParent(jugador.transform, false);
+        plantilla.SetActive(false);
+        GameObject copia = Instantiate(modelo.gameObject, plantilla.transform);
+        copia.SetActive(false);
+        jugador.StartCoroutine(AparecerEnPosicionesIniciales(copia, puntos));
+    }
+
+    private static IEnumerator AparecerEnPosicionesIniciales(GameObject plantilla,
+        List<(Vector3 Posicion, Quaternion Rotacion)> puntos)
+    {
+        var intervalo = new WaitForSeconds(5f);
+        while (plantilla != null)
+        {
+            yield return intervalo;
+            for (int i = 0; i < 3; i++)
+            {
+                var punto = puntos[Random.Range(0, puntos.Count)];
+                Instantiate(plantilla, punto.Posicion, punto.Rotacion).SetActive(true);
+            }
+        }
+    }
+
     public void AsociarDosier(DosierRecogida dosier)
     {
         dosierActivador = dosier;
@@ -49,13 +96,13 @@ public sealed class CajaAparicionEnemigos : MonoBehaviour
 
     private void Activar(DosierRecogida dosier)
     {
-        if (activada || enemigo == null) return;
+        if (OpcionesJuego.Demonio || activada || enemigo == null) return;
         if (activarCon == ModoActivacion.DosierEspecifico && dosier != dosierActivador) return;
         activada = true;
         StartCoroutine(AparecerPorTandas(dosier));
     }
 
-    private IEnumerator AparecerPorTandas(DosierRecogida dosier)
+    private IEnumerator AparecerPorTandas(DosierRecogida dosier, bool demonio = false)
     {
         int minimo = Mathf.Max(1, minimoPorTanda);
         int maximo = Mathf.Max(minimo, maximoPorTanda);
@@ -70,14 +117,18 @@ public sealed class CajaAparicionEnemigos : MonoBehaviour
         var espera = new WaitForSeconds(Mathf.Max(0.1f, segundosEntreTandas));
         bool avisoEmitido = false;
 
-        while (dosier != null && dosier.EstaTransportado &&
-               (totalEnemigos == 0 || generados < totalEnemigos))
+        if (demonio) yield return new WaitForSeconds(5f);
+        while (demonio || (dosier != null && dosier.EstaTransportado &&
+               (totalEnemigos == 0 || generados < totalEnemigos)))
         {
             int cantidad = Random.Range(minimo, maximo + 1);
-            if (totalEnemigos > 0) cantidad = Mathf.Min(cantidad, totalEnemigos - generados);
+            if (!demonio && totalEnemigos > 0) cantidad = Mathf.Min(cantidad, totalEnemigos - generados);
+            if (!demonio && MiradaJugador.Instancia != null)
+                MiradaJugador.Instancia.RevisarCuposEnemigos();
             int antesDeLaTanda = generados;
             for (int i = 0; i < cantidad; i++)
             {
+                if (!demonio && Enemigo.ContarActivos(gameObject.scene) >= Enemigo.LimiteActivos) break;
                 if (!BuscarPosicion(filtro, out Vector3 posicion))
                 {
                     if (!avisoEmitido)
@@ -88,9 +139,9 @@ public sealed class CajaAparicionEnemigos : MonoBehaviour
                 avisoEmitido = false;
                 Instantiate(enemigo, posicion + Vector3.up * altura,
                     Quaternion.Euler(0f, Random.Range(0f, 360f), 0f));
-                generados++;
+                if (!demonio) generados++;
             }
-            PuntoExtraccion.Instancia?.RegistrarRefuerzos(generados - antesDeLaTanda);
+            if (!demonio) PuntoExtraccion.Instancia?.RegistrarRefuerzos(generados - antesDeLaTanda);
             yield return espera;
         }
     }

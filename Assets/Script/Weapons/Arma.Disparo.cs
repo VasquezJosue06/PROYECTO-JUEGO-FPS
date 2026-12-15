@@ -8,7 +8,7 @@ public partial class Arma
     {
         if (Time.time < siguienteDisparoEn || (!impactoInstantaneo && proyectil == null) || camaraApuntado == null) return;
         if (cargadorAnimado && estaRecargando) return;
-        if (municionActual == 0)
+        if (!TieneMunicion)
         {
             IntentarRecargar();
             return;
@@ -16,7 +16,7 @@ public partial class Arma
         if (recargaCartuchos != null) StopCoroutine(recargaCartuchos);
         recargaCartuchos = null;
         estaRecargando = false;
-        municionActual--;
+        if (!OpcionesJuego.MunicionInfinita) municionActual--;
         ActualizarInterfazMunicion();
         siguienteDisparoEn = Time.time + (cargadorAnimado ? frecuenciaDisparo : Mathf.Max(frecuenciaDisparo, DuracionClip("@fire")));
         ReproducirAnimacion("@fire");
@@ -34,6 +34,7 @@ public partial class Arma
         Transform origin = puntoGeneracionProyectil != null ? puntoGeneracionProyectil : transform;
         Quaternion aim = impactoInstantaneo ? camaraApuntado.transform.rotation
             : Quaternion.LookRotation((ObtenerPuntoApuntado() - origin.position).normalized);
+        PuntoExtraccion.Instancia?.Puntaje.IniciarCronometro();
         colisionadoresGenerados.Clear();
         for (int i = 0; i < Mathf.Max(1, perdigonesPorDisparo); i++)
         {
@@ -112,7 +113,7 @@ public partial class Arma
         {
             RaycastHit impacto = hits[nearest];
             Enemigo enemy = impacto.collider.GetComponentInParent<Enemigo>();
-            if (enemy != null)
+            if (enemy != null && enemy.vida > 0)
             {
                 float distanceScale = impacto.distance < 13f
                     ? Mathf.Lerp(1.5f, 1f, impacto.distance / 13f)

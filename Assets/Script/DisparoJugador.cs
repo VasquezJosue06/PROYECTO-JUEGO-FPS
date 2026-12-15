@@ -24,10 +24,15 @@ public class DisparoJugador : MonoBehaviour
     private InputAction cambioRaton;
     private InputAction cambioAnterior;
     private InputAction accionGiro;
+    private InputAction accionDisparo;
+    private bool disparoReasignado;
+    private Camera camaraJugador;
+    private readonly Vector3[] municionPendiente = { Vector3.one, Vector3.one };
 
     private void Awake()
     {
         vidaJugador = GetComponent<VidaJugador>();
+        camaraJugador = GetComponentInChildren<Camera>();
     }
 
     internal float ProbabilidadBotinMunicion()
@@ -69,18 +74,22 @@ public class DisparoJugador : MonoBehaviour
         DesvincularEntradasCambioArma();
         UnityEngine.InputSystem.PlayerInput input = GetComponent<UnityEngine.InputSystem.PlayerInput>();
         if (input == null || input.actions == null) return;
+        accionDisparo = input.actions.FindAction("OnFoot/Shoot", false);
+        disparoReasignado = OpcionesJuego.Tecla("Shoot", 0).Length != 0;
         cambioTeclado = input.actions.FindAction("OnFoot/Change_K", false);
         cambioRaton = input.actions.FindAction("OnFoot/change_M", false);
         cambioAnterior = input.actions.FindAction("OnFoot/Change_Q", false);
         if (cambioAnterior != null) cambioAnterior.performed += CambiarAlAnterior;
         if (cambioTeclado != null) cambioTeclado.performed += CambiarConTeclado;
         if (cambioRaton != null) cambioRaton.performed += CambiarConRaton;
-        accionGiro = new InputAction("MinigunSpin", InputActionType.Button, "<Mouse>/rightButton");
+        string teclaGiro = OpcionesJuego.Tecla("MinigunSpin", 0);
+        accionGiro = new InputAction("MinigunSpin", InputActionType.Button,
+            teclaGiro.Length == 0 ? "<Mouse>/rightButton" : "<Keyboard>/" + teclaGiro);
         accionGiro.AddBinding("<Gamepad>/leftTrigger");
         accionGiro.Enable();
     }
 
-    public void AplicarClase(ClasesJugador configuracion)
+    public void AplicarClase(ClasesJugador configuracion, bool conservarMunicion = false)
     {
         mantieneDisparo = false;
         // Guarda el arma anterior y cancela su recarga antes de cambiar de clase.
@@ -91,6 +100,10 @@ public class DisparoJugador : MonoBehaviour
         }
         for (int posicionArreglo = 0; posicionArreglo < armas.Length; posicionArreglo++)
         {
+            Arma equipada = armas[posicionArreglo];
+            if (!conservarMunicion) municionPendiente[posicionArreglo] = Vector3.one;
+            else if (equipada != null) municionPendiente[posicionArreglo] = equipada.ProporcionesMunicion;
+            else if (!TieneArma(posicionArreglo)) municionPendiente[posicionArreglo] = Vector3.zero;
             if (armas[posicionArreglo] != null)
             {
                 armas[posicionArreglo].gameObject.SetActive(false);
@@ -134,8 +147,12 @@ public class DisparoJugador : MonoBehaviour
 
     private void CambiarConTeclado(InputAction.CallbackContext context)
     {
-        if (context.control.name == "1") SeleccionarArma(0);
-        else if (context.control.name == "2") SeleccionarArma(1);
+        for (int i = 0; i < 2; i++)
+            if (InputControlPath.Matches(context.action.bindings[i].effectivePath, context.control))
+            {
+                SeleccionarArma(i);
+                return;
+            }
     }
 
     private void CambiarConRaton(InputAction.CallbackContext context)
@@ -176,6 +193,7 @@ public class DisparoJugador : MonoBehaviour
             // Start se ejecuta antes del primer disparo; no hace falta un objeto temporal.
             Arma prefabricado = posicionArreglo == 0 ? armaInicial : armaSecundaria;
             armas[posicionArreglo] = Instantiate(prefabricado, soporteArma);
+            armas[posicionArreglo].ProporcionesMunicion = municionPendiente[posicionArreglo];
         }
         // Guardar el arma limpia su camara, efectos y recarga pendiente.
         if (armaActual != null)
@@ -219,12 +237,22 @@ public class DisparoJugador : MonoBehaviour
         bool controlPresionado = teclado != null && (teclado.leftCtrlKey.isPressed || teclado.rightCtrlKey.isPressed);
 #if UNITY_WEBGL && !UNITY_EDITOR
         bool disparando = Time.timeScale > 0f && !MenuPrincipal.CargandoMision &&
-            (controlPresionado || (MiradaJugador.Instancia != null && MiradaJugador.Instancia.DisparoRatonPresionado));
+            (disparoReasignado ? accionDisparo?.IsPressed() == true :
+                controlPresionado || (MiradaJugador.Instancia != null && MiradaJugador.Instancia.DisparoRatonPresionado));
 #else
-        bool disparando = mantieneDisparo || controlPresionado;
+        bool disparando = disparoReasignado ? accionDisparo?.IsPressed() == true : mantieneDisparo || controlPresionado;
 #endif
         armaActual.ActualizarEntradaMinigun(disparando, accionGiro != null && accionGiro.IsPressed());
         if (disparando) armaActual.Disparar();
+    }
+
+    private void OnPickUp()
+    {
+        if (!PuedeUsarArmas || camaraJugador == null) return;
+        var vista = camaraJugador.transform;
+        if (Physics.Raycast(vista.position, vista.forward, out RaycastHit impacto, 3f,
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+            impacto.collider.GetComponentInParent<RecogerArma>()?.OnPickUp();
     }
 
     public void OnDrop()

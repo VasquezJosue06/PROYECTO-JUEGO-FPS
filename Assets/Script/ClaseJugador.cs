@@ -12,6 +12,8 @@ public class ClaseJugador : MonoBehaviour
     private VidaJugador vida;
     private MovimientoJugador movimiento;
     private DisparoJugador disparo;
+    private float ultimaProporcionVida = 1f;
+    private int vidaAlCambiar;
 
     private void Awake()
     {
@@ -38,7 +40,7 @@ public class ClaseJugador : MonoBehaviour
     }
 
     // Un solo punto para cambiar vida, movimiento y armas de la clase.
-    public bool SeleccionarClase(ClasesJugador nuevaClase)
+    public bool SeleccionarClase(ClasesJugador nuevaClase, bool conservarRecursos = false)
     {
         if (nuevaClase == null || !isActiveAndEnabled || vida == null || vida.vida <= 0)
             return false;
@@ -53,9 +55,12 @@ public class ClaseJugador : MonoBehaviour
             return true;
         }
 
-        vida.AplicarVidaMaxima(nuevaClase.vidaMaxima);
+        if (!conservarRecursos) ultimaProporcionVida = 1f;
+        else if (vida.vida != vidaAlCambiar) ultimaProporcionVida = (float)vida.vida / vida.VidaMaxima;
+        vida.AplicarVidaMaxima(nuevaClase.vidaMaxima, ultimaProporcionVida);
+        vidaAlCambiar = vida.vida;
         movimiento.AplicarClase(nuevaClase);
-        disparo.AplicarClase(nuevaClase);
+        disparo.AplicarClase(nuevaClase, conservarRecursos);
         ClaseActual = nuevaClase;
         claseSeleccionada = nuevaClase;
         return true;

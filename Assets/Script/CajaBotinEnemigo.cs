@@ -31,9 +31,10 @@ public sealed class CajaBotinEnemigo : MonoBehaviour
         GameObject caja = GameObject.CreatePrimitive(PrimitiveType.Cube);
         caja.name = "Caja de botin";
         caja.transform.position = posicion;
-        caja.transform.localScale = Vector3.one * 0.32f;
-        Collider colision = caja.GetComponent<Collider>();
-        colision.isTrigger = false;
+        caja.transform.localScale = Vector3.one * 0.48f;
+        BoxCollider recogida = caja.AddComponent<BoxCollider>();
+        recogida.size = Vector3.one * 2f;
+        recogida.isTrigger = true;
         Rigidbody cuerpo = caja.AddComponent<Rigidbody>();
         cuerpo.isKinematic = false;
         cuerpo.useGravity = true;
@@ -61,10 +62,10 @@ public sealed class CajaBotinEnemigo : MonoBehaviour
         return material;
     }
 
-    private void OnCollisionEnter(Collision collision)
+    private void OnTriggerStay(Collider otro)
     {
         if (recogida) return;
-        VidaJugador vida = collision.gameObject.GetComponentInParent<VidaJugador>();
+        VidaJugador vida = otro.GetComponentInParent<VidaJugador>();
         if (vida == null || !vida.CompareTag("Player") || vida.vida <= 0) return;
 
         if (esSalud)
@@ -76,7 +77,7 @@ public sealed class CajaBotinEnemigo : MonoBehaviour
         }
         else
         {
-            DisparoJugador disparo = collision.gameObject.GetComponentInParent<DisparoJugador>();
+            DisparoJugador disparo = otro.GetComponentInParent<DisparoJugador>();
             if (disparo == null) return;
             disparo.RegistrarCajaMunicion();
             disparo.ReabastecerAmbasArmas(40);
